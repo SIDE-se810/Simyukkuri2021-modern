@@ -39,8 +39,9 @@ public class UnunSlaveDebug {
         SimYukkuri.world.getCurrentWorldState().getToilets().clear();
 
         boolean[] forceEat = { false };
-        java.lang.reflect.Method m = FoodLogic.class.getDeclaredMethod("searchFoodForUnunSlave", Yukkuri.class,
-                boolean[].class);
+        // searchFoodForUnunSlave は FoodLogic から FoodUnunSlaveSearchPolicy へ移設された
+        java.lang.reflect.Method m = FoodUnunSlaveSearchPolicy.class.getDeclaredMethod("searchFoodForUnunSlave",
+                Yukkuri.class, boolean[].class);
         m.setAccessible(true);
         Entity found = (Entity) m.invoke(null, body, forceEat);
 

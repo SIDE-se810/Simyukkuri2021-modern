@@ -52,21 +52,42 @@ public class PerformanceConfigTest {
 
 	@Test
 	@DisplayName("存在しない simyukkuri.config 上書き指定はデフォルト探索へフォールバックする")
-	public void testMissingOverrideFallsBackToDefaultSearch() {
+	public void testMissingOverrideFallsBackToDefaultSearch() throws Exception {
+		// デフォルト探索 (カレントディレクトリ → コード配置ディレクトリ隣) で
+		// 見つかるはずの ini を事前に特定する。カレントディレクトリに無い環境では
+		// コード配置ディレクトリ隣に用意し、CWD に依存しない形で検証する
+		File inCurrentDir = new File(PerformanceConfig.FILE_NAME);
+		File besideCodeSource = null;
+		boolean createdBesideCodeSource = false;
+		File expected;
+		if (inCurrentDir.isFile()) {
+			expected = inCurrentDir;
+		} else {
+			File codeSource = new File(PerformanceConfig.class.getProtectionDomain()
+					.getCodeSource().getLocation().toURI());
+			File dir = codeSource.isFile() ? codeSource.getParentFile() : codeSource;
+			besideCodeSource = new File(dir, PerformanceConfig.FILE_NAME);
+			if (!besideCodeSource.isFile()) {
+				Files.write(besideCodeSource.toPath(),
+						"[performance]\nrenderer = gpu\n".getBytes(StandardCharsets.UTF_8));
+				createdBesideCodeSource = true;
+			}
+			expected = besideCodeSource;
+		}
 		String previous = System.getProperty(PerformanceConfig.CONFIG_PATH_PROPERTY);
 		System.setProperty(PerformanceConfig.CONFIG_PATH_PROPERTY,
 				new File(tempDir, "does-not-exist.ini").getAbsolutePath());
 		try {
 			PerformanceConfig config = PerformanceConfig.load();
-			// リポジトリ直下の simyukkuri.ini (テストのカレントディレクトリ) が見つかる
-			org.junit.jupiter.api.Assertions.assertTrue(
-					config.getSourceDescription().contains("simyukkuri.ini"),
-					"unexpected source: " + config.getSourceDescription());
+			assertEquals(expected.getAbsolutePath(), config.getSourceDescription());
 		} finally {
 			if (previous == null) {
 				System.clearProperty(PerformanceConfig.CONFIG_PATH_PROPERTY);
 			} else {
 				System.setProperty(PerformanceConfig.CONFIG_PATH_PROPERTY, previous);
+			}
+			if (createdBesideCodeSource) {
+				Files.deleteIfExists(besideCodeSource.toPath());
 			}
 		}
 	}

@@ -19,6 +19,7 @@ import org.simyukkuri.SimYukkuri;
 import org.simyukkuri.command.GadgetMenu.GadgetMenuChoice;
 import org.simyukkuri.engine.World;
 import org.simyukkuri.entity.core.attachment.impl.Ants;
+import org.simyukkuri.entity.core.attachment.impl.Needle;
 import org.simyukkuri.entity.core.attachment.impl.OrangeAmpoule;
 import org.simyukkuri.entity.core.attachment.impl.PoisonAmpoule;
 import org.simyukkuri.entity.core.living.yukkuri.Yukkuri;
@@ -56,6 +57,16 @@ public class GadgetActionTest {
         Ants.setPivY(new int[] { 0, 0, 0 });
         Ants.setImgW(new int[] { 1, 1, 1 });
         Ants.setImgH(new int[] { 1, 1, 1 });
+
+        // NEEDLE ツールは Needle アタッチメントを生成するため、その静的配列も用意する
+        // (値は NeedleTest のダミーに合わせる)
+        Needle.setPivX(new int[] { 1, 2, 3 });
+        Needle.setPivY(new int[] { 4, 5, 6 });
+        Needle.setImgW(new int[] { 10, 20, 30 });
+        Needle.setImgH(new int[] { 11, 21, 31 });
+
+        // 装着座標 (AttachOffset) を他テストクラスの実行に依存せず自分で初期化する
+        WorldTestHelper.initializeStandardAttachmentMountPoints();
 
         WorldTestHelper.initializeLoadedMessagePool(GadgetActionTest.class.getClassLoader());
     }

@@ -334,7 +334,7 @@ public class WorldTestHelper {
                 "PoisonAmpoule",
                 "StopAmpoule",
                 "VeryShitAmpoule");
-        initializeAttachmentMountPoints(Marisa.class, "Ants");
+        initializeAttachmentMountPoints(Marisa.class, "Ants", "BreedingAmpoule");
     }
 
     /**
