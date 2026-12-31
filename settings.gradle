@@ -1,0 +1,7 @@
+// Foojay resolver: enables automatic provisioning of the JDK toolchain
+// declared in build.gradle (Temurin 21) on machines without a local JDK 21.
+plugins {
+	id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+}
+
+rootProject.name = 'Simyukkuri2021-modern'

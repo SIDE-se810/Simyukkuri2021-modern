@@ -1,0 +1,70 @@
+plugins {
+	id 'java'
+}
+
+repositories {
+	mavenCentral()
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+		vendor = org.gradle.jvm.toolchain.JvmVendorSpec.ADOPTIUM
+	}
+}
+
+compileJava {
+	options.encoding = 'UTF-8'
+	// Keep the Java 8 language/API level for now (Phase 0: no behavior change).
+	options.release = 8
+}
+
+compileTestJava {
+	options.encoding = 'UTF-8'
+	options.release = 8
+}
+
+dependencies {
+	// Jackson is managed via Maven Central (hand-placed lib/ jars are gone).
+	// The 2.18 upgrade is guarded by SaveDataGoldenTest: a real 2.9.9-era
+	// save must load and re-save without losing any JSON field.
+	implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.13'
+	implementation 'com.fasterxml.jackson.core:jackson-core:2.18.13'
+	implementation 'com.fasterxml.jackson.core:jackson-annotations:2.18.13'
+
+	testImplementation platform('org.junit:junit-bom:5.10.2')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// The legacy build packed the project-root asset directories (data/, images/,
+// resources/) into the jar root, and the game loads them from the classpath.
+// Keep that layout.
+processResources {
+	from('.') {
+		include 'data/**'
+		include 'images/**'
+		include 'resources/**'
+	}
+}
+
+test {
+	useJUnitPlatform()
+	// Same conditions as the legacy CI test run.
+	systemProperty 'java.awt.headless', 'true'
+	maxHeapSize = '1g'
+}
+
+jar {
+	manifest {
+		// Entry point is the bootstrap: it reads simyukkuri.ini and relaunches
+		// the game JVM with the configured heap (see org.simyukkuri.Bootstrap).
+		attributes 'Main-Class': 'org.simyukkuri.Bootstrap'
+	}
+	// Legacy build.bat produced a fat jar with Jackson unpacked into it.
+	from {
+		configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+	}
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+}

@@ -285,6 +285,10 @@ public class SimYukkuri extends JFrame {
 	 */
 	public static void main(String[] args) {
 
+		// 起動時に実効ヒープを出し、config の heap 指定が効いたか検証可能にする
+		System.out.println("[SimYukkuri] maxHeap="
+				+ (Runtime.getRuntime().maxMemory() / (1024L * 1024L)) + " MB");
+
 		try {
 			ModLoader.setJarPath();
 
@@ -357,7 +361,10 @@ public class SimYukkuri extends JFrame {
 		setPreferredSize(new java.awt.Dimension(PAINT_PANE_X[size] + MainCommandUi.MENU_PANE_X, PAINT_PANE_Y[size]));
 		setSize(inset.left + inset.right + PAINT_PANE_X[size] + MainCommandUi.MENU_PANE_X,
 				inset.top + inset.bottom + PAINT_PANE_Y[size]);
-		setLocation(new java.awt.Point(100, 0));
+		// Place the window relative to the usable desktop area so it does not
+		// overlap a taskbar docked at the top or left edge of the screen.
+		Rectangle windowBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+		setLocation(new java.awt.Point(windowBounds.x + 100, windowBounds.y));
 		Translate.setCanvasSize(PAINT_PANE_X[size], PAINT_PANE_Y[size], fieldScaleData[scale], bufferSizeData[scale],
 				fieldZoomRate[scale]);
 		mypane.setPreferredSize(new java.awt.Dimension(Translate.getCanvasW(), Translate.getCanvasH()));
@@ -385,7 +392,7 @@ public class SimYukkuri extends JFrame {
 			h = (int) ((double) w / ASPECT);
 		}
 		setSize(w + MainCommandUi.MENU_PANE_X, h);
-		setLocation(new java.awt.Point(0, 0));
+		setLocation(new java.awt.Point(rect.x, rect.y));
 		Translate.setCanvasSize(w, h, fieldScaleData[scale], bufferSizeData[scale], fieldZoomRate[scale]);
 		mypane.setPreferredSize(new java.awt.Dimension(Translate.getCanvasW(), Translate.getCanvasH()));
 		mypane.setMinimumSize(new java.awt.Dimension(Translate.getCanvasW(), Translate.getCanvasH()));

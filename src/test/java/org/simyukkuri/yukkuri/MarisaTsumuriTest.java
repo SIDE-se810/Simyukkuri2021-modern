@@ -6,13 +6,22 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.simyukkuri.SimYukkuri;
 import org.simyukkuri.entity.core.living.yukkuri.impl.Marisa;
 import org.simyukkuri.entity.core.living.yukkuri.impl.MarisaTsumuri;
 import org.simyukkuri.enums.AgeState;
+import org.simyukkuri.util.WorldTestHelper;
 
 public class MarisaTsumuriTest {
+
+    @BeforeEach
+    public void setUp() {
+        // 被テストコードが GameWorld.get() を参照するため、ワールドを自分で初期化する
+        WorldTestHelper.resetWorld();
+        WorldTestHelper.initializeMinimalWorld();
+    }
 
     @Test
     public void testMarisaTsumuriIdentity() {

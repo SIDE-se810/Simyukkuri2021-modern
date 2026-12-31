@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Files;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,7 +80,54 @@ class TerrariumTest {
     void setUp() {
         WorldTestHelper.resetStates();
         WorldTestHelper.initializeMinimalWorld();
+        // 装着座標とアタッチメントの静的配列を、他テストクラスの実行に依存せず
+        // 自分で初期化する (個別アタッチメントテストの setUp と同じダミー値)
+        WorldTestHelper.initializeStandardAttachmentMountPoints();
+        initializeAttachmentDummies();
         terrarium = new Terrarium();
+    }
+
+    private static BufferedImage[][] buildDummyImages() {
+        BufferedImage[][] images = new BufferedImage[3][2];
+        for (int age = 0; age < 3; age++) {
+            for (int dir = 0; dir < 2; dir++) {
+                images[age][dir] = new BufferedImage(10 + age * 10, 10 + age * 10,
+                        BufferedImage.TYPE_INT_ARGB);
+            }
+        }
+        return images;
+    }
+
+    private static void initializeAttachmentDummies() {
+        Ants.setImages(buildDummyImages());
+        Ants.setImgW(new int[] { 10, 20, 30 });
+        Ants.setImgH(new int[] { 11, 21, 31 });
+        Ants.setPivX(new int[] { 1, 2, 3 });
+        Ants.setPivY(new int[] { 4, 5, 6 });
+
+        Badge.setImages(buildDummyImages());
+        Badge.setImgW(new int[] { 10, 20, 30 });
+        Badge.setImgH(new int[] { 11, 21, 31 });
+        Badge.setPivX(new int[] { 1, 2, 3 });
+        Badge.setPivY(new int[] { 4, 5, 6 });
+
+        BreedingAmpoule.setImages(buildDummyImages());
+        BreedingAmpoule.setImgW(new int[] { 10, 20, 30 });
+        BreedingAmpoule.setImgH(new int[] { 11, 21, 31 });
+        BreedingAmpoule.setPivX(new int[] { 1, 2, 3 });
+        BreedingAmpoule.setPivY(new int[] { 4, 5, 6 });
+
+        Fire.setImages(buildDummyImages());
+        Fire.setImgW(new int[] { 10, 20, 30 });
+        Fire.setImgH(new int[] { 11, 21, 31 });
+        Fire.setPivX(new int[] { 1, 2, 3 });
+        Fire.setPivY(new int[] { 4, 5, 6 });
+
+        PoisonAmpoule.setImages(buildDummyImages());
+        PoisonAmpoule.setImgW(new int[] { 10, 20, 30 });
+        PoisonAmpoule.setImgH(new int[] { 11, 21, 31 });
+        PoisonAmpoule.setPivX(new int[] { 1, 2, 3 });
+        PoisonAmpoule.setPivY(new int[] { 4, 5, 6 });
     }
 
     private void roundTripSaveLoad(File tempFile) throws Exception {
