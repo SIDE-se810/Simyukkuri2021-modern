@@ -1,0 +1,66 @@
+plugins {
+	id 'java'
+}
+
+repositories {
+	mavenCentral()
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+		vendor = org.gradle.jvm.toolchain.JvmVendorSpec.ADOPTIUM
+	}
+}
+
+compileJava {
+	options.encoding = 'UTF-8'
+	// Keep the Java 8 language/API level for now (Phase 0: no behavior change).
+	options.release = 8
+}
+
+compileTestJava {
+	options.encoding = 'UTF-8'
+	options.release = 8
+}
+
+dependencies {
+	// U1: same versions as the hand-placed lib/ jars, now from Maven Central.
+	implementation 'com.fasterxml.jackson.core:jackson-databind:2.9.9'
+	implementation 'com.fasterxml.jackson.core:jackson-core:2.9.9'
+	implementation 'com.fasterxml.jackson.core:jackson-annotations:2.9.9'
+
+	testImplementation platform('org.junit:junit-bom:5.10.2')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// The legacy build packed the project-root asset directories (data/, images/,
+// resources/) into the jar root, and the game loads them from the classpath.
+// Keep that layout.
+processResources {
+	from('.') {
+		include 'data/**'
+		include 'images/**'
+		include 'resources/**'
+	}
+}
+
+test {
+	useJUnitPlatform()
+	// Same conditions as the legacy CI test run.
+	systemProperty 'java.awt.headless', 'true'
+	maxHeapSize = '1g'
+}
+
+jar {
+	manifest {
+		attributes 'Main-Class': 'org.simyukkuri.SimYukkuri'
+	}
+	// Legacy build.bat produced a fat jar with Jackson unpacked into it.
+	from {
+		configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+	}
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+}
