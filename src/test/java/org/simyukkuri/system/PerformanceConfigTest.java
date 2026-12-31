@@ -43,6 +43,32 @@ public class PerformanceConfigTest {
 				loadFromText("[performance]\nheap = 0\n").getHeapMegabytes());
 		assertEquals(PerformanceConfig.HEAP_UNSPECIFIED,
 				loadFromText("[performance]\nheap = -4096m\n").getHeapMegabytes());
+		// g サフィックスの乗算オーバーフローで範囲内に化ける値を受理しない
+		assertEquals(PerformanceConfig.HEAP_UNSPECIFIED,
+				loadFromText("[performance]\nheap = 18014398509482112g\n").getHeapMegabytes());
+		assertEquals(PerformanceConfig.HEAP_UNSPECIFIED,
+				loadFromText("[performance]\nheap = 99999999999999999999g\n").getHeapMegabytes());
+	}
+
+	@Test
+	@DisplayName("存在しない simyukkuri.config 上書き指定はデフォルト探索へフォールバックする")
+	public void testMissingOverrideFallsBackToDefaultSearch() {
+		String previous = System.getProperty(PerformanceConfig.CONFIG_PATH_PROPERTY);
+		System.setProperty(PerformanceConfig.CONFIG_PATH_PROPERTY,
+				new File(tempDir, "does-not-exist.ini").getAbsolutePath());
+		try {
+			PerformanceConfig config = PerformanceConfig.load();
+			// リポジトリ直下の simyukkuri.ini (テストのカレントディレクトリ) が見つかる
+			org.junit.jupiter.api.Assertions.assertTrue(
+					config.getSourceDescription().contains("simyukkuri.ini"),
+					"unexpected source: " + config.getSourceDescription());
+		} finally {
+			if (previous == null) {
+				System.clearProperty(PerformanceConfig.CONFIG_PATH_PROPERTY);
+			} else {
+				System.setProperty(PerformanceConfig.CONFIG_PATH_PROPERTY, previous);
+			}
+		}
 	}
 
 	@Test

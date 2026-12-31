@@ -105,8 +105,8 @@ public final class PerformanceConfig {
 			if (f.isFile()) {
 				return f;
 			}
-			System.out.println("[PerformanceConfig] config not found: " + override);
-			return null;
+			System.out.println("[PerformanceConfig] config not found: " + override
+					+ " (falling back to the default search)");
 		}
 		File inCurrentDir = new File(FILE_NAME);
 		if (inCurrentDir.isFile()) {
@@ -214,12 +214,16 @@ public final class PerformanceConfig {
 		}
 		try {
 			long base = Long.parseLong(s.trim());
-			long mb = base * multiplier;
-			if (base < 0 || mb < MIN_HEAP_MB || mb > MAX_HEAP_MB) {
+			if (base < 0) {
+				return HEAP_UNSPECIFIED;
+			}
+			// 乗算がオーバーフローして範囲内に見える値を弾くため、例外で検出する
+			long mb = Math.multiplyExact(base, multiplier);
+			if (mb < MIN_HEAP_MB || mb > MAX_HEAP_MB) {
 				return HEAP_UNSPECIFIED;
 			}
 			return mb;
-		} catch (NumberFormatException e) {
+		} catch (NumberFormatException | ArithmeticException e) {
 			return HEAP_UNSPECIFIED;
 		}
 	}
