@@ -25,10 +25,12 @@ compileTestJava {
 }
 
 dependencies {
-	// U1: same versions as the hand-placed lib/ jars, now from Maven Central.
-	implementation 'com.fasterxml.jackson.core:jackson-databind:2.9.9'
-	implementation 'com.fasterxml.jackson.core:jackson-core:2.9.9'
-	implementation 'com.fasterxml.jackson.core:jackson-annotations:2.9.9'
+	// Jackson is managed via Maven Central (hand-placed lib/ jars are gone).
+	// The 2.18 upgrade is guarded by SaveDataGoldenTest: a real 2.9.9-era
+	// save must load and re-save without losing any JSON field.
+	implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.13'
+	implementation 'com.fasterxml.jackson.core:jackson-core:2.18.13'
+	implementation 'com.fasterxml.jackson.core:jackson-annotations:2.18.13'
 
 	testImplementation platform('org.junit:junit-bom:5.10.2')
 	testImplementation 'org.junit.jupiter:junit-jupiter'
