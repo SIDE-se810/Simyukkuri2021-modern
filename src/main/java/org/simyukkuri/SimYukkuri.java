@@ -285,6 +285,10 @@ public class SimYukkuri extends JFrame {
 	 */
 	public static void main(String[] args) {
 
+		// 起動時に実効ヒープを出し、config の heap 指定が効いたか検証可能にする
+		System.out.println("[SimYukkuri] maxHeap="
+				+ (Runtime.getRuntime().maxMemory() / (1024L * 1024L)) + " MB");
+
 		try {
 			ModLoader.setJarPath();
 

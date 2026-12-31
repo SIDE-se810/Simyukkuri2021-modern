@@ -195,7 +195,6 @@ public final class ImageLoadService {
 
 			win.setVisible(false);
 			win = null;
-			System.gc();
 		} catch (IOException e1) {
 			System.out.println("File I/O error");
 		} catch (OutOfMemoryError e) {

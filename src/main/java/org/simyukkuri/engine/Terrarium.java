@@ -578,7 +578,6 @@ public class Terrarium implements Serializable {
 			throw ex;
 		}
 
-		System.gc();
 	}
 
 	/**

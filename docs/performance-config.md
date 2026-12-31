@@ -1,0 +1,58 @@
+# 起動設定 (simyukkuri.ini) スキーマ
+
+Phase 0 で導入した起動設定ファイルの仕様。実装は
+`org.simyukkuri.system.PerformanceConfig`（読み取り）と
+`org.simyukkuri.Bootstrap`（jar のエントリポイント）。
+
+## ファイルの探索順
+
+1. システムプロパティ `simyukkuri.config` で指定されたパス
+2. 起動時のカレントディレクトリにある `simyukkuri.ini`
+3. jar（またはクラス配置ディレクトリ）と同じディレクトリにある `simyukkuri.ini`
+
+どれも存在しない場合は、すべてデフォルト値で動作する（エラーにしない）。
+
+## 書式
+
+- INI 形式。セクションは `[performance]` のみを使用する（他のセクションは読み捨てる）
+- コメントは `#` または `;` で始まる行
+- 未知のキーは読み捨てる（前方互換のため）
+- 値の変更は再起動で反映される
+
+## キー
+
+| キー | 型 | デフォルト | 丸め規則 |
+| --- | --- | --- | --- |
+| `threads` | `auto` または整数 | `auto` | 下記参照 |
+| `renderer` | `java2d` / `gpu` | `java2d` | それ以外は `java2d` |
+| `heap` | MB 単位の数値、または `m` / `g` サフィックス付き文字列 | 未指定（JVM デフォルト） | 下記参照 |
+
+### threads
+
+- `auto`: 論理プロセッサ数（`Runtime.availableProcessors()`）− 1。描画・OS 用に 1 つ残すため。最小値は 1（1 コア環境では 1）
+- 数値: 1..論理プロセッサ数の範囲内ならその値。範囲外は `auto` に丸める
+- 解釈できない文字列は `auto` に丸める
+- Phase 0 では読み捨て（実効値は Bootstrap の起動ログに出力される）。並列化は Phase 4 で有効化される
+
+### renderer
+
+- `java2d`: 従来描画（フォールバック）
+- `gpu`: GPU 描画（Phase 3 で有効化。それまでは読み捨て）
+
+### heap
+
+- 書式: `4096`（MB）、`4096m`、`4g` のいずれか。大文字小文字は区別しない
+- 有効範囲: 128MB .. 1TB。範囲外・解釈不能な値は「未指定」として扱う
+- 指定がある場合、Bootstrap が `-Xmx<値>m -XX:+HeapDumpOnOutOfMemoryError
+  -Dsimyukkuri.bootstrapped=true` を付けて本体を子 JVM として再起動する
+- 起動時には本体側で実効ヒープ（`Runtime.maxMemory()`）がログ出力されるため、
+  指定が効いたかは `[SimYukkuri] maxHeap=...` の行で検証できる
+
+## 旧スクリプトとの対応
+
+| 旧ファイル | 置き換え |
+| --- | --- |
+| `build/start_2GB.bat` 等 (2/3/4/8GB、英版含む) | `heap` キー + Bootstrap 再起動 |
+| `build/build.bat` / `build/build.sh` | Gradle (`./gradlew build`) |
+| `build/run_tests.bat` / `run_tests.sh` | `./gradlew test` |
+| `build/run_editor.bat` 等 | `java -jar Simyukkuri.jar --editor` |

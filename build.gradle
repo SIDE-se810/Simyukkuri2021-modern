@@ -57,7 +57,9 @@ test {
 
 jar {
 	manifest {
-		attributes 'Main-Class': 'org.simyukkuri.SimYukkuri'
+		// Entry point is the bootstrap: it reads simyukkuri.ini and relaunches
+		// the game JVM with the configured heap (see org.simyukkuri.Bootstrap).
+		attributes 'Main-Class': 'org.simyukkuri.Bootstrap'
 	}
 	// Legacy build.bat produced a fat jar with Jackson unpacked into it.
 	from {

@@ -291,7 +291,6 @@ public class MyPane extends JPanel implements Runnable {
 	public void loadTerrainFile() {
 		ClassLoader loader = this.getClass().getClassLoader();
 		TerrainField.loadTerrain(GameWorld.get().getNextWorldStateIndex(), loader, this);
-		System.gc();
 	}
 
 	/**
