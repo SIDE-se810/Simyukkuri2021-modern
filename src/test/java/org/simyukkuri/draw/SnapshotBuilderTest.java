@@ -185,6 +185,9 @@ public class SnapshotBuilderTest {
 		assertEquals(GameEnvironment.getDayState().ordinal(), snapshot.getDayState());
 		assertFalse(snapshot.isHoldItem());
 		assertEquals(-1, snapshot.getSelectedId());
+		assertTrue(snapshot.getHitEntries().getCount() >= 4);
+		assertEquals(9101, snapshot.getHitEntries().getValue(0, FrameSnapshot.HIT_SOURCE));
+		assertEquals(9104, snapshot.getPlatformHitEntries().getValue(0, FrameSnapshot.HIT_SOURCE));
 
 		// 画像テーブルは 4 枚に寄せられる (影は共有)
 		assertEquals(4, snapshot.getImages().size());

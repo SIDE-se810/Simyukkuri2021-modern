@@ -154,4 +154,25 @@ public class FrameSnapshotTest {
 		snapshot.reset(2L, 0);
 		assertEquals(-1, snapshot.getSelectedId());
 	}
+
+	@Test
+	@DisplayName("hit entry lists: add/get/reset and keep allocated content count separate")
+	public void testHitEntryListRoundTripAndReset() {
+		FrameSnapshot snapshot = new FrameSnapshot();
+		snapshot.reset(1L, 0);
+		int[] entry = new int[FrameSnapshot.HIT_STRIDE];
+		entry[FrameSnapshot.HIT_SOURCE] = 42;
+		entry[FrameSnapshot.HIT_NORMAL + FrameSnapshot.HIT_TARGET] = 43;
+		entry[FrameSnapshot.HIT_POLYGON + 7] = 99;
+		snapshot.getHitEntries().add(entry);
+		assertEquals(1, snapshot.getHitEntries().getCount());
+		assertEquals(42, snapshot.getHitEntries().getValue(0, FrameSnapshot.HIT_SOURCE));
+		assertEquals(43, snapshot.getHitEntries().getValue(0,
+				FrameSnapshot.HIT_NORMAL + FrameSnapshot.HIT_TARGET));
+		assertEquals(99, snapshot.getHitEntries().getValue(0, FrameSnapshot.HIT_POLYGON + 7));
+		snapshot.getPlatformHitEntries().add(entry);
+		snapshot.reset(2L, 0);
+		assertEquals(0, snapshot.getHitEntries().getCount());
+		assertEquals(0, snapshot.getPlatformHitEntries().getCount());
+	}
 }
