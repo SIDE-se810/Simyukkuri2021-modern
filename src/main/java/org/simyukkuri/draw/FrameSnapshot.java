@@ -72,6 +72,28 @@ public final class FrameSnapshot {
 
 	/** メッセージエントリの int ストライド (矩形 x + y、文字サイズ、枠色、線色) */
 	static final int MESSAGE_STRIDE = 5;
+	/** ヒット判定エントリのストライド (共通 4 + 2 モード各 7 + polygon 8) */
+	public static final int HIT_STRIDE = 26;
+	/** ポリゴンによるヒット判定を表すエントリ種別 */
+	public static final int HIT_KIND_POLYGON = 1;
+	/** ソース ID、関係先 ID、canGrab、種別の各フィールド位置 */
+	public static final int HIT_SOURCE = 0;
+	public static final int HIT_RELATION = 1;
+	public static final int HIT_CAN_GRAB = 2;
+	public static final int HIT_KIND = 3;
+	/** 通常 / stalk モードの各 7 フィールドの開始位置 */
+	public static final int HIT_NORMAL = 4;
+	public static final int HIT_STALK = 11;
+	/** モード内のターゲット、矩形 x/y/w/h、掴み原点 x/y の相対位置 */
+	public static final int HIT_TARGET = 0;
+	public static final int HIT_X = 1;
+	public static final int HIT_Y = 2;
+	public static final int HIT_W = 3;
+	public static final int HIT_H = 4;
+	public static final int HIT_ORIGIN_X = 5;
+	public static final int HIT_ORIGIN_Y = 6;
+	/** 画面座標ポリゴン 4 点の開始位置 */
+	public static final int HIT_POLYGON = 18;
 	/** メッセージエントリ内の矩形 X の位置 */
 	static final int MESSAGE_RECT_X = 0;
 	/** メッセージエントリ内の矩形 Y の位置 */
@@ -123,6 +145,8 @@ public final class FrameSnapshot {
 	private final List<Stroke> messageStrokes = new ArrayList<Stroke>();
 	private int[] messageData = new int[MESSAGE_STRIDE * 16];
 	private int messageCount;
+	private final HitEntryList hitEntries = new HitEntryList();
+	private final HitEntryList platformHitEntries = new HitEntryList();
 
 	/**
 	 * フレームの内容を初期化する。配列容量は保持したまま件数とテーブルを空にする。
@@ -157,6 +181,8 @@ public final class FrameSnapshot {
 		messageTexts.clear();
 		messageStrokes.clear();
 		messageCount = 0;
+		hitEntries.clear();
+		platformHitEntries.clear();
 	}
 
 	/**
@@ -695,6 +721,57 @@ public final class FrameSnapshot {
 	 */
 	public int getMessageCount() {
 		return messageCount;
+	}
+
+	/**
+	 * 一次走査用のヒット判定列を返す。
+	 *
+	 * @return 一次走査用エントリ列
+	 */
+	public HitEntryList getHitEntries() {
+		return hitEntries;
+	}
+
+	/**
+	 * プラットフォーム二次走査用のヒット判定列を返す。
+	 *
+	 * @return 二次走査用エントリ列
+	 */
+	public HitEntryList getPlatformHitEntries() {
+		return platformHitEntries;
+	}
+
+	/** ヒット判定エントリを追加・取得する再利用可能なフラット配列。 */
+	public static final class HitEntryList {
+		private int[] data = new int[HIT_STRIDE * 16];
+		private int count;
+
+		/** @param entry ヒット判定エントリ */
+		public void add(int[] entry) {
+			if (entry.length < HIT_STRIDE) {
+				throw new IllegalArgumentException("hit entry is shorter than HIT_STRIDE");
+			}
+			if ((count + 1) * HIT_STRIDE > data.length) {
+				data = Arrays.copyOf(data, data.length * 2);
+			}
+			System.arraycopy(entry, 0, data, count * HIT_STRIDE, HIT_STRIDE);
+			count++;
+		}
+
+		/** @return エントリ件数 */
+		public int getCount() {
+			return count;
+		}
+
+		/** @param index エントリ索引 @param offset ストライド内位置 @return 値 */
+		public int getValue(int index, int offset) {
+			return data[index * HIT_STRIDE + offset];
+		}
+
+		/** 件数を 0 にし、配列容量は保持する。 */
+		public void clear() {
+			count = 0;
+		}
 	}
 
 	/**

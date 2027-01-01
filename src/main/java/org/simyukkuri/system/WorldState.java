@@ -1075,6 +1075,27 @@ public class WorldState implements Serializable {
 	}
 
 	/**
+	 * エンティティ ID を現在の全レジストリから解決する。キャッシュ索引に無い場合は
+	 * レジストリから索引を再構築して確認するため、旧 takeMappedObj と同じフォールバックを行う。
+	 *
+	 * @param id エンティティ ID
+	 * @return 見つかったエンティティ。存在しない、または除去済みなら null
+	 */
+	@JsonIgnore
+	public Entity resolveEntity(int id) {
+		Entity entity = getEntityIndex().get(Integer.valueOf(id));
+		if (entity != null && !entity.isRemoved()) {
+			return entity;
+		}
+		if (entity != null) {
+			unregisterEntity(id);
+		}
+		rebuildEntityIndex();
+		entity = entityIndex.get(Integer.valueOf(id));
+		return entity == null || entity.isRemoved() ? null : entity;
+	}
+
+	/**
 	 * 全リポジトリを走査してエンティティインデックスを再構築する.
 	 * セーブロード後などに呼ぶ.
 	 */
