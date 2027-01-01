@@ -169,16 +169,29 @@ public class BeltconveyorObj extends WorldEntity {
 
 	/** ベルトコンベア面をテクスチャ塗りつぶして描画し、使用レイヤー数を返す。 */
 	public int getImageLayer(Graphics2D g2, BufferedImage[] layer) {
-		int[] basePolygonX = new int[2];
-		int[] basePolygonY = new int[2];
-		Translate.getMovedPoint(fieldSx, fieldSy, fieldEx, fieldEy, firstX, firstY, x, y, basePolygonX, basePolygonY);
-		Translate.getPolygonPoint(basePolygonX[0], basePolygonY[0], basePolygonX[1], basePolygonY[1], polygonX,
-				polygonY);
-		TexturePaint texture = new TexturePaint(layer[0],
-				new Rectangle2D.Float(0, 0, layer[0].getWidth() - 10, layer[0].getHeight() - 10));
+		TexturePaint texture = resolveDrawPaint(layer, polygonX, polygonY);
 		g2.setPaint(texture);
 		g2.fillPolygon(polygonX, polygonY, 4);
 		return 1;
+	}
+
+	/**
+	 * 描画用ポリゴンとテクスチャを計算する (getImageLayer(Graphics2D, ...) と
+	 * 同一の計算)。スナップショット構築用に、描画せず結果だけを返す。
+	 *
+	 * @param layer getImageLayer(BufferedImage[]) で解決済みのレイヤー画像
+	 * @param outPolygonX ポリゴン 4 点の X 座標の出力先 (長さ 4 以上)
+	 * @param outPolygonY ポリゴン 4 点の Y 座標の出力先 (長さ 4 以上)
+	 * @return 塗りに使うテクスチャ
+	 */
+	public TexturePaint resolveDrawPaint(BufferedImage[] layer, int[] outPolygonX, int[] outPolygonY) {
+		int[] basePolygonX = new int[2];
+		int[] basePolygonY = new int[2];
+		Translate.getMovedPoint(fieldSx, fieldSy, fieldEx, fieldEy, firstX, firstY, x, y, basePolygonX, basePolygonY);
+		Translate.getPolygonPoint(basePolygonX[0], basePolygonY[0], basePolygonX[1], basePolygonY[1], outPolygonX,
+				outPolygonY);
+		return new TexturePaint(layer[0],
+				new Rectangle2D.Float(0, 0, layer[0].getWidth() - 10, layer[0].getHeight() - 10));
 	}
 
 	/** 指定インデックスの画像を返す（現在は null）。 */

@@ -196,6 +196,24 @@ public class TerrainField implements Serializable {
 	}
 
 	/**
+	 * 背景画像 (下地) を取得する. スナップショット構築用。
+	 *
+	 * @return 背景画像 (未ロードなら null)
+	 */
+	public static BufferedImage getBackgroundImage() {
+		return backGround;
+	}
+
+	/**
+	 * 背景画像の変換を取得する. スナップショット構築用。
+	 *
+	 * @return 背景の変換 (未ロードなら null)
+	 */
+	public static AffineTransform getBackgroundTransform() {
+		return bgXform;
+	}
+
+	/**
 	 * INIファイルキーが"Objcet"のものを取得する.
 	 * 
 	 * @return 構造物リスト
