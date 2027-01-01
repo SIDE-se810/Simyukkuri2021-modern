@@ -9,18 +9,23 @@ import java.util.List;
 import org.simyukkuri.engine.World;
 import org.simyukkuri.entity.core.Entity;
 import org.simyukkuri.entity.core.effect.Effect;
+import org.simyukkuri.entity.core.living.yukkuri.Yukkuri;
 import org.simyukkuri.entity.core.world.WorldEntity;
 import org.simyukkuri.entity.core.world.item.BeltconveyorObj;
 import org.simyukkuri.entity.core.world.mobile.Shit;
 import org.simyukkuri.entity.core.world.mobile.Vomit;
 import org.simyukkuri.enums.AgeState;
+import org.simyukkuri.enums.BurialState;
+import org.simyukkuri.enums.YukkuriType;
 import org.simyukkuri.field.impl.Barrier;
 import org.simyukkuri.field.impl.Beltconveyor;
 import org.simyukkuri.field.impl.Farm;
 import org.simyukkuri.field.impl.Pool;
+import org.simyukkuri.system.Sprite;
 import org.simyukkuri.system.WorldState;
 import org.simyukkuri.util.GameEnvironment;
 import org.simyukkuri.util.GameWorld;
+import org.simyukkuri.util.YukkuriUtil;
 import org.simyukkuri.visual.TerrainBillboard;
 
 /**
@@ -33,10 +38,15 @@ import org.simyukkuri.visual.TerrainBillboard;
  * U3 で実装するため、U1 の間は {@code renderpath = snapshot} 指定時に
  * 構築と公開だけを行い、実際の描画は従来経路 (Renderer) が担う。
  *
- * <p>U1 の対象はゆっくり以外: 地形・ビルボード、フィールド図形、
- * プラットフォーム、物 / うんうん / 吐餡 / エフェクト (前面含む)。
- * ゆっくりの解決は U2 で追加する。矩形計算は {@link MyPane#calcDrawPosition}
- * と同一の計算と書き戻し (setScreenPivot / setScreenRect) を行い、
+ * <p>対象は全レイヤー: 地形・ビルボード、フィールド図形、
+ * プラットフォーム、物 / うんうん / 吐餡 / エフェクト (前面含む) と
+ * ゆっくり本体 (U2 で追加)。ゆっくりの解決は {@link Renderer} の
+ * YUKKURI 節と {@link YukkuriUtil#drawYukkuri} の解決部をそのまま
+ * ビルダー側で実行し、レイヤー描画は切り出し矩形付きエントリ
+ * ({@link FrameSnapshot#KIND_CROP_BLIT}) として記録する。
+ * 矩形計算は {@link MyPane#calcDrawPosition} / {@code calcDrawBodyPosition}
+ * と同一の計算と書き戻し (setScreenPivot / setScreenRect、Sprite の
+ * screenRect への Z 補正とジャンプ補正) を行い、
  * sim 側が screenRect を読む意味論を従来と同一に保つ。
  *
  * <p>有効化は ini の {@code renderpath = snapshot} で行い、起動時に
@@ -52,6 +62,7 @@ public final class SnapshotBuilder {
 	private final int[] polygonX = new int[4];
 	private final int[] polygonY = new int[4];
 	private final List<Object> queue = new LinkedList<Object>();
+	private final YukkuriEntrySink yukkuriSink = new YukkuriEntrySink();
 
 	/**
 	 * ビルダーの有効・無効を切り替える。
@@ -208,7 +219,7 @@ public final class SnapshotBuilder {
 			Entity entity = (Entity) o;
 			switch (entity.getObjType()) {
 				case YUKKURI:
-					// ゆっくりの解決は U2 で追加する
+					buildYukkuri(list, snapshot, (Yukkuri) entity);
 					break;
 				case SHIT:
 					buildShit(list, snapshot, (Shit) entity);
@@ -228,6 +239,67 @@ public final class SnapshotBuilder {
 				default:
 					break;
 			}
+		}
+	}
+
+	/**
+	 * ゆっくり 1 体の解決を行う。{@link Renderer} の YUKKURI 節と同一の
+	 * 順序・計算・書き戻し (スプライト矩形の Z 補正、setScreenPivot /
+	 * setScreenRect) を行い、影は通常エントリ、レイヤー群は
+	 * {@link YukkuriUtil#drawYukkuri} の解決部をシンク経由で実行して
+	 * 切り出し付きエントリとして記録する。
+	 *
+	 * @param list 出力先の描画リスト (ソート済み)
+	 * @param snapshot 構築中のスナップショット
+	 * @param body 対象のゆっくり
+	 */
+	private void buildYukkuri(FrameSnapshot.DrawEntryList list, FrameSnapshot snapshot, Yukkuri body) {
+		final int direction = body.getDirection().ordinal();
+		body.updateSpriteSize();
+		Sprite bodyBaseSprite = body.getSpriteSetite();
+		Sprite bodyExpandedSprite = body.getExpandedSpriteSet();
+		Sprite braidSprite = body.getBraidSprite();
+		final int shadowHeight = body.getShadowH();
+		Translate.translate(body.getDrawOfsX(), body.getDrawOfsY(), tmpPoint);
+		calcDrawBodyRect(tmpPoint, bodyBaseSprite);
+		calcDrawBodyRect(tmpPoint, bodyExpandedSprite);
+		calcDrawBodyRect(tmpPoint, braidSprite);
+		boolean drawShadow = true;
+		Entity parentObject = body.takeMappedObj(body.getParentLinkId());
+		if (parentObject != null && parentObject.getZ() < body.getZ()) {
+			drawShadow = false;
+		}
+		final Rectangle4y dirSr = bodyExpandedSprite.getScreenRect()[direction];
+		if (drawShadow && body.isShadowVisible() && !body.isUnBirth() && 0 <= body.getZ()) {
+			int shadowIndex = snapshot.internImage(body.getShadowImage());
+			if (body.getType() == YukkuriType.REMIRYA && body.isImageNagasiMode()) {
+				list.add(shadowIndex, dirSr.getX(),
+						dirSr.getY() + dirSr.getHeight() * 11 / 12 - shadowHeight,
+						dirSr.getWidth(), shadowHeight, FrameSnapshot.KIND_SHADOW,
+						body.getUniqueId(), 0);
+			} else {
+				list.add(shadowIndex, dirSr.getX(), dirSr.getY() + dirSr.getHeight() - shadowHeight,
+						dirSr.getWidth(), shadowHeight, FrameSnapshot.KIND_SHADOW,
+						body.getUniqueId(), 0);
+			}
+		}
+		int zoffset = Translate.translateZ(body.getZ());
+		bodyBaseSprite.getScreenRect()[0].setY(bodyBaseSprite.getScreenRect()[0].getY() - zoffset);
+		bodyExpandedSprite.getScreenRect()[0].setY(bodyExpandedSprite.getScreenRect()[0].getY() - zoffset);
+		braidSprite.getScreenRect()[0].setY(braidSprite.getScreenRect()[0].getY() - zoffset);
+		bodyBaseSprite.getScreenRect()[1].setY(bodyBaseSprite.getScreenRect()[1].getY() - zoffset);
+		bodyExpandedSprite.getScreenRect()[1].setY(bodyExpandedSprite.getScreenRect()[1].getY() - zoffset);
+		braidSprite.getScreenRect()[1].setY(braidSprite.getScreenRect()[1].getY() - zoffset);
+		body.setScreenPivot(tmpPoint);
+		body.setScreenRect(bodyExpandedSprite.getScreenRect()[0]);
+		if (body.getBurialState() != BurialState.ALL) {
+			yukkuriSink.begin(snapshot, list, body.getUniqueId());
+			YukkuriUtil.drawYukkuri(body, yukkuriSink);
+		}
+		if (body == MyPane.getSelectedYukkuri()) {
+			Rectangle4y rect = body.getScreenRect();
+			snapshot.setSelected(body.getUniqueId(), rect.getX(), rect.getY(), rect.getWidth(),
+					rect.getHeight(), (int) (body.getAge() % 4));
 		}
 	}
 
@@ -288,6 +360,47 @@ public final class SnapshotBuilder {
 		int y = tmpRect.getY() - Translate.translateZ(effect.getZ());
 		list.add(imageIndex, tmpRect.getX(), y, tmpRect.getWidth(), tmpRect.getHeight(),
 				FrameSnapshot.KIND_BLIT, effect.getObjId(), 0);
+	}
+
+	/**
+	 * MyPane.calcDrawBodyPosition と同一の矩形計算を行う (Sprite の
+	 * screenRect へ左右両向き分を書き込む)。
+	 *
+	 * @param origin 対象ゆっくりの原点 (スクリーン座標)
+	 * @param spr 対象スプライト
+	 */
+	private void calcDrawBodyRect(Point4y origin, Sprite spr) {
+		final int sizeW = Translate.transSize(spr.getImageW());
+		final int sizeH = Translate.transSize(spr.getImageH());
+		int pivX = Translate.transSize(spr.getPivotX());
+		int pivY = Translate.transSize(spr.getPivotY());
+		spr.calcScreenRect(origin, pivX, pivY, sizeW, sizeH);
+	}
+
+	/**
+	 * ゆっくりのレイヤー描画を DTO エントリへ変換する受け口。
+	 * 1 体の解決ごとに begin で出力先を差し替えて使い回す (ゲームスレッド専用)。
+	 */
+	private static final class YukkuriEntrySink implements YukkuriUtil.LayerDrawSink {
+		private FrameSnapshot snapshot;
+		private FrameSnapshot.DrawEntryList list;
+		private int ownerId;
+
+		void begin(FrameSnapshot targetSnapshot, FrameSnapshot.DrawEntryList targetList,
+				int targetOwnerId) {
+			snapshot = targetSnapshot;
+			list = targetList;
+			ownerId = targetOwnerId;
+		}
+
+		@Override
+		public void drawImage(BufferedImage img, int dx1, int dy1, int dx2, int dy2,
+				int sx1, int sy1, int sx2, int sy2) {
+			int imageIndex = snapshot.internImage(img);
+			int cropIndex = snapshot.addCropRect(sx1, sy1, sx2, sy2);
+			list.add(imageIndex, dx1, dy1, dx2 - dx1, dy2 - dy1, FrameSnapshot.KIND_CROP_BLIT,
+					ownerId, cropIndex);
+		}
 	}
 
 	/**
