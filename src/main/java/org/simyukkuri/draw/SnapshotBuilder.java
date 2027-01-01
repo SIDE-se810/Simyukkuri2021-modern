@@ -258,11 +258,11 @@ public final class SnapshotBuilder {
 		body.updateSpriteSize();
 		Sprite bodyBaseSprite = body.getSpriteSetite();
 		Sprite bodyExpandedSprite = body.getExpandedSpriteSet();
-		Sprite braidSprite = body.getBraidSprite();
 		final int shadowHeight = body.getShadowH();
 		Translate.translate(body.getDrawOfsX(), body.getDrawOfsY(), tmpPoint);
 		calcDrawBodyRect(tmpPoint, bodyBaseSprite);
 		calcDrawBodyRect(tmpPoint, bodyExpandedSprite);
+		Sprite braidSprite = body.getBraidSprite();
 		calcDrawBodyRect(tmpPoint, braidSprite);
 		boolean drawShadow = true;
 		Entity parentObject = body.takeMappedObj(body.getParentLinkId());
