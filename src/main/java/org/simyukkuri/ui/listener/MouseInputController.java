@@ -1,6 +1,7 @@
 package org.simyukkuri.ui.listener;
 
 import java.awt.Cursor;
+import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -16,10 +17,13 @@ import org.simyukkuri.command.GadgetMenu.ActionControl;
 import org.simyukkuri.command.GadgetMenu.ActionTarget;
 import org.simyukkuri.command.GadgetMenu.GadgetMenuChoice;
 import org.simyukkuri.command.GadgetMenu.MainCategoryName;
+import org.simyukkuri.draw.FrameSnapshot;
 import org.simyukkuri.draw.MyPane;
 import org.simyukkuri.draw.Point4y;
 import org.simyukkuri.draw.Rectangle4y;
 import org.simyukkuri.draw.RenderOrderComparator;
+import org.simyukkuri.draw.SnapshotBuilder;
+import org.simyukkuri.draw.SnapshotExchange;
 import org.simyukkuri.draw.Translate;
 import org.simyukkuri.entity.core.Entity;
 import org.simyukkuri.entity.core.living.yukkuri.Yukkuri;
@@ -59,7 +63,12 @@ public class MouseInputController extends MouseAdapter {
 	}
 
 	// マウス位置の最も手前にあるオブジェクトを取得
-	private Entity getUpFront(int mx, int my, boolean stalkMode) {
+	private Entity getUpFront(int mx, int my, boolean stalkMode, HitCandidates hitCandidates) {
+		if (SnapshotBuilder.isEnabled() && hitCandidates != null) {
+			Entity snapshotHit = validateHitCandidates(hitCandidates, stalkMode, mx, my, false);
+			if (snapshotHit != null) return snapshotHit;
+			return validateHitCandidates(hitCandidates, stalkMode, mx, my, true);
+		}
 		list4sort.clear();
 		list4sort.addAll(SimYukkuri.world.getWorldEntities());
 		list4sort.addAll(SimYukkuri.world.getFixedObjects());
@@ -138,6 +147,117 @@ public class MouseInputController extends MouseAdapter {
 		return found;
 	}
 
+	private HitCandidates collectHitCandidates(int mx, int my) {
+		SnapshotExchange exchange = SnapshotExchange.getInstance();
+		FrameSnapshot snapshot = exchange.acquireLatest();
+		if (snapshot == null) return null;
+		HitCandidates result = new HitCandidates();
+		try {
+			copyHitCandidates(snapshot.getHitEntries(), mx, my, false, result.normalPrimary, false);
+			copyHitCandidates(snapshot.getPlatformHitEntries(), mx, my, false, result.normalSecondary, true);
+			copyHitCandidates(snapshot.getHitEntries(), mx, my, true, result.stalkPrimary, false);
+			copyHitCandidates(snapshot.getPlatformHitEntries(), mx, my, true, result.stalkSecondary, true);
+			return result;
+		} finally {
+			exchange.release(snapshot);
+		}
+	}
+
+	private void copyHitCandidates(FrameSnapshot.HitEntryList entries, int mx, int my,
+			boolean stalkMode, List<int[]> candidates, boolean allowPolygon) {
+		int base = stalkMode ? FrameSnapshot.HIT_STALK : FrameSnapshot.HIT_NORMAL;
+		for (int i = 0; i < entries.getCount(); i++) {
+			boolean contains;
+			if (allowPolygon && entries.getValue(i, FrameSnapshot.HIT_KIND) == FrameSnapshot.HIT_KIND_POLYGON) {
+				Polygon polygon = new Polygon();
+				for (int point = 0; point < 4; point++) {
+					polygon.addPoint(entries.getValue(i, FrameSnapshot.HIT_POLYGON + point * 2),
+							entries.getValue(i, FrameSnapshot.HIT_POLYGON + point * 2 + 1));
+				}
+				contains = polygon.contains(mx, my);
+			} else {
+				contains = new Rectangle(entries.getValue(i, base + FrameSnapshot.HIT_X),
+						entries.getValue(i, base + FrameSnapshot.HIT_Y),
+						entries.getValue(i, base + FrameSnapshot.HIT_W),
+						entries.getValue(i, base + FrameSnapshot.HIT_H)).contains(mx, my);
+			}
+			if (contains) {
+				int[] copy = new int[FrameSnapshot.HIT_STRIDE];
+				for (int field = 0; field < copy.length; field++) copy[field] = entries.getValue(i, field);
+				candidates.add(copy);
+			}
+		}
+	}
+
+	private Entity validateHitCandidates(HitCandidates hitCandidates,
+			boolean stalkMode, int mx, int my, boolean secondary) {
+		List<int[]> candidates = secondary
+				? (stalkMode ? hitCandidates.stalkSecondary : hitCandidates.normalSecondary)
+				: (stalkMode ? hitCandidates.stalkPrimary : hitCandidates.normalPrimary);
+		int base = stalkMode ? FrameSnapshot.HIT_STALK : FrameSnapshot.HIT_NORMAL;
+		Entity resolvedCandidate = null;
+		for (int[] entry : candidates) {
+			org.simyukkuri.system.WorldState worldState = org.simyukkuri.util.GameWorld.getCurrentWorldState();
+			Entity source = worldState.resolveEntity(entry[FrameSnapshot.HIT_SOURCE]);
+			Entity target = worldState.resolveEntity(entry[base + FrameSnapshot.HIT_TARGET]);
+			if (source == null || target == null) continue;
+			if (!secondary && !source.isCanGrab()) continue;
+			Entity resolved = source;
+			if (stalkMode && source instanceof Yukkuri) {
+				Yukkuri body = (Yukkuri) source;
+				if (body.getStalks() != null && !body.getStalks().isEmpty()) resolved = body.getStalks().get(0);
+			} else if (!stalkMode && source instanceof Stalk) {
+				Yukkuri body = org.simyukkuri.util.GameWorld.get().getCurrentWorldState().getYukkuriRegistry()
+						.get(((Stalk) source).getPlantYukkuri());
+				if (body != null) resolved = body;
+			}
+			if (resolved != target) continue;
+			if (!secondary) {
+				oX = entry[base + FrameSnapshot.HIT_ORIGIN_X] - mx;
+				oY = entry[base + FrameSnapshot.HIT_ORIGIN_Y] - my;
+				return target;
+			}
+			oX = entry[base + FrameSnapshot.HIT_ORIGIN_X] - mx;
+			oY = entry[base + FrameSnapshot.HIT_ORIGIN_Y] - my;
+			// Legacy platform scan has no break: retain the last matching platform.
+			resolvedCandidate = target;
+		}
+		return secondary ? resolvedCandidate : null;
+	}
+
+	private static final class HitCandidates {
+		final List<int[]> normalPrimary = new LinkedList<int[]>();
+		final List<int[]> normalSecondary = new LinkedList<int[]>();
+		final List<int[]> stalkPrimary = new LinkedList<int[]>();
+		final List<int[]> stalkSecondary = new LinkedList<int[]>();
+		HitCandidates() { }
+	}
+
+	Entity getUpFrontForLegacyTest(int mx, int my, boolean stalkMode) {
+		return getUpFront(mx, my, stalkMode, null);
+	}
+
+	int getOXForTest() { return oX; }
+
+	int getOYForTest() { return oY; }
+
+	Entity getUpFrontForSnapshotTest(FrameSnapshot snapshot, int mx, int my, boolean stalkMode) {
+		HitCandidates candidates = new HitCandidates();
+		copyHitCandidates(snapshot.getHitEntries(), mx, my, false, candidates.normalPrimary, false);
+		copyHitCandidates(snapshot.getPlatformHitEntries(), mx, my, false, candidates.normalSecondary, true);
+		copyHitCandidates(snapshot.getHitEntries(), mx, my, true, candidates.stalkPrimary, false);
+		copyHitCandidates(snapshot.getPlatformHitEntries(), mx, my, true, candidates.stalkSecondary, true);
+		Entity found = validateHitCandidates(candidates, stalkMode, mx, my, false);
+		return found == null ? validateHitCandidates(candidates, stalkMode, mx, my, true) : found;
+	}
+
+	private HitCandidates prepareHitCandidates(MouseEvent event) {
+		if (!SnapshotBuilder.isEnabled() || SnapshotExchange.getInstance().peekPublished() == null) return null;
+		int[] position = new int[2];
+		Translate.transCanvasToField(event.getX(), event.getY(), position);
+		return collectHitCandidates(position[0], position[1]);
+	}
+
 	// マウス位置の最も手前にあるシェイプを取得
 	private FieldShape getShapeFront(int mx, int my) {
 		Point4y pos = Translate.invert(mx, my);
@@ -179,6 +299,7 @@ public class MouseInputController extends MouseAdapter {
 	/** マウスクリック時にガジェット操作・右クリックメニューを処理する。 */
 	@Override
 	public void mouseClicked(MouseEvent e) {
+		HitCandidates hitCandidates = prepareHitCandidates(e);
 		synchronized (SimYukkuri.lock) {
 			Translate.transCanvasToField(e.getX(), e.getY(), SimYukkuri.fieldMousePos);
 
@@ -193,7 +314,7 @@ public class MouseInputController extends MouseAdapter {
 						return;
 					}
 
-					Entity found = getUpFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1], false);
+					Entity found = getUpFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1], false, hitCandidates);
 					if (found == null) {
 						FieldShape foundShape = getShapeFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1]);
 						if (foundShape != null && foundShape.hasShapePopup() != ShapeMenuTarget.NONE) {
@@ -252,7 +373,7 @@ public class MouseInputController extends MouseAdapter {
 			if (sel == GadgetMenuChoice.STALK_UNPLUG) {
 				stalkMode = true;
 			}
-			Entity found = getUpFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1], stalkMode);
+			Entity found = getUpFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1], stalkMode, hitCandidates);
 			ActionTarget foundType = ActionTarget.TERRAIN;
 
 			if (found instanceof Yukkuri) {
@@ -280,6 +401,7 @@ public class MouseInputController extends MouseAdapter {
 	/** マウスボタン押下時にオブジェクトの掴み操作を開始する。 */
 	@Override
 	public void mousePressed(MouseEvent e) {
+		HitCandidates hitCandidates = prepareHitCandidates(e);
 		synchronized (SimYukkuri.lock) {
 			ItemMenu.itemModeCancel(false);
 			Translate.transCanvasToField(e.getX(), e.getY(), SimYukkuri.fieldMousePos);
@@ -309,7 +431,7 @@ public class MouseInputController extends MouseAdapter {
 				stalkMode = true;
 			}
 
-			grabbedObj = getUpFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1], stalkMode);
+			grabbedObj = getUpFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1], stalkMode, hitCandidates);
 			if (grabbedObj != null) {
 				if (((e.getModifiers() & MouseEvent.BUTTON1_MASK) != 0) && (sel == GadgetMenuChoice.SURISURI)) {
 					if (sel == GadgetMenuChoice.SURISURI) {
@@ -392,6 +514,7 @@ public class MouseInputController extends MouseAdapter {
 	/** マウスドラッグ時にオブジェクト移動・なでなでを処理する。 */
 	@Override
 	public void mouseDragged(MouseEvent e) {
+		HitCandidates hitCandidates = prepareHitCandidates(e);
 		synchronized (SimYukkuri.lock) {
 			Translate.transCanvasToField(e.getX(), e.getY(), SimYukkuri.fieldMousePos);
 
@@ -496,7 +619,7 @@ public class MouseInputController extends MouseAdapter {
 					grabbedObj.setCalcY(translatePos.getY());
 				}
 				if ((button == 1) && (sel == GadgetMenuChoice.SURISURI)) {
-					Entity found = getUpFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1], false);
+					Entity found = getUpFront(SimYukkuri.fieldMousePos[0], SimYukkuri.fieldMousePos[1], false, hitCandidates);
 					boolean onTarget = true;
 					if (found == null) {
 						onTarget = false;
