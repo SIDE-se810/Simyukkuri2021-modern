@@ -1,0 +1,117 @@
+package org.simyukkuri.draw;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+import java.awt.Color;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.simyukkuri.draw.FrameSnapshot.DrawEntryList;
+
+public class FrameSnapshotTest {
+
+	private static BufferedImage newImage() {
+		return new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB);
+	}
+
+	@Test
+	@DisplayName("internImage: 同一インスタンスは同じ索引、null は -1")
+	public void testInternImageDedup() {
+		FrameSnapshot snapshot = new FrameSnapshot();
+		snapshot.reset(1L, 0);
+		BufferedImage first = newImage();
+		BufferedImage second = newImage();
+		assertEquals(0, snapshot.internImage(first));
+		assertEquals(0, snapshot.internImage(first));
+		assertEquals(1, snapshot.internImage(second));
+		assertEquals(-1, snapshot.internImage(null));
+		assertEquals(2, snapshot.getImages().size());
+		assertSame(first, snapshot.getImages().get(0));
+		assertSame(second, snapshot.getImages().get(1));
+	}
+
+	@Test
+	@DisplayName("addTransform: 値コピーして保持し、元の変更の影響を受けない")
+	public void testAddTransformCopiesValue() {
+		FrameSnapshot snapshot = new FrameSnapshot();
+		snapshot.reset(1L, 0);
+		AffineTransform source = new AffineTransform(1.0, 0.0, 0.0, 1.0, 30.0, 40.0);
+		int index = snapshot.addTransform(source);
+		assertEquals(0, index);
+		source.setToTranslation(999.0, 999.0);
+		assertEquals(30.0, snapshot.getTransforms().get(index).getTranslateX(), 0.001);
+		assertEquals(40.0, snapshot.getTransforms().get(index).getTranslateY(), 0.001);
+		assertEquals(-1, snapshot.addTransform(null));
+	}
+
+	@Test
+	@DisplayName("DrawEntryList: 追加と取得、容量拡張後も値が保たれる")
+	public void testDrawEntryListAddAndGrow() {
+		DrawEntryList list = new DrawEntryList();
+		for (int i = 0; i < 200; i++) {
+			list.add(i, i + 1, i + 2, i + 3, i + 4, FrameSnapshot.KIND_BLIT, i + 5, i + 6);
+		}
+		assertEquals(200, list.getCount());
+		assertEquals(199, list.getImageIndex(199));
+		assertEquals(200, list.getX(199));
+		assertEquals(201, list.getY(199));
+		assertEquals(202, list.getW(199));
+		assertEquals(203, list.getH(199));
+		assertEquals(FrameSnapshot.KIND_BLIT, list.getKind(199));
+		assertEquals(204, list.getOwnerId(199));
+		assertEquals(205, list.getAux(199));
+		list.clear();
+		assertEquals(0, list.getCount());
+	}
+
+	@Test
+	@DisplayName("ポリゴンとフィールド図形とバリアの追加と取得")
+	public void testPolygonsAndShapes() {
+		FrameSnapshot snapshot = new FrameSnapshot();
+		snapshot.reset(5L, 2);
+		int paintIndex = snapshot.addPaint(Color.RED);
+		int[] polygonX = { 0, 10, 10, 0 };
+		int[] polygonY = { 0, 0, 20, 20 };
+		int polygonIndex = snapshot.addPolygon(polygonX, polygonY, paintIndex);
+		assertEquals(0, polygonIndex);
+		assertEquals(1, snapshot.getPolygonCount());
+		assertEquals(10, snapshot.getPolygonPoint(0, 1, false));
+		assertEquals(20, snapshot.getPolygonPoint(0, 2, true));
+		assertEquals(paintIndex, snapshot.getPolygonPaintIndex(0));
+
+		snapshot.addFieldShape(FrameSnapshot.SHAPE_FILL_PAINT, polygonX, polygonY, paintIndex, 0);
+		assertEquals(1, snapshot.getFieldShapeCount());
+		assertEquals(FrameSnapshot.SHAPE_FILL_PAINT, snapshot.getFieldShapeValue(0, 0));
+		assertEquals(10, snapshot.getFieldShapeValue(0, 3));
+		assertEquals(20, snapshot.getFieldShapeValue(0, 6));
+		assertEquals(paintIndex, snapshot.getFieldShapeValue(0, 9));
+
+		snapshot.addBarrier(1, 2, 3, 4, 0xFF102030);
+		assertEquals(1, snapshot.getBarrierCount());
+		assertEquals(FrameSnapshot.SHAPE_LINE_COLOR, snapshot.getBarrierValue(0, 0));
+		assertEquals(1, snapshot.getBarrierValue(0, 1));
+		assertEquals(4, snapshot.getBarrierValue(0, 4));
+		assertEquals(0xFF102030, snapshot.getBarrierValue(0, 10));
+	}
+
+	@Test
+	@DisplayName("reset: 件数とテーブルが空になり、連番と世代が差し替わる")
+	public void testResetClearsContent() {
+		FrameSnapshot snapshot = new FrameSnapshot();
+		snapshot.reset(1L, 0);
+		snapshot.internImage(newImage());
+		snapshot.getSortedEntries().add(0, 1, 2, 3, 4, FrameSnapshot.KIND_BLIT, 5, 0);
+		snapshot.setHoldItem(true);
+
+		snapshot.reset(9L, 4);
+		assertEquals(9L, snapshot.getSeq());
+		assertEquals(4, snapshot.getWorldGeneration());
+		assertEquals(0, snapshot.getImages().size());
+		assertEquals(0, snapshot.getSortedEntries().getCount());
+		assertEquals(-1, snapshot.getSelectedId());
+		assertNull(snapshot.getBackgroundImage());
+	}
+}
