@@ -292,9 +292,20 @@ public final class SnapshotBuilder {
 		braidSprite.getScreenRect()[1].setY(braidSprite.getScreenRect()[1].getY() - zoffset);
 		body.setScreenPivot(tmpPoint);
 		body.setScreenRect(bodyExpandedSprite.getScreenRect()[0]);
+		if (body.isPinned()) {
+			Rectangle4y pinnedRect = bodyExpandedSprite.getScreenRect()[0];
+			snapshot.addPinnedRect(pinnedRect.getX(), pinnedRect.getY(), pinnedRect.getWidth(),
+					pinnedRect.getHeight());
+		}
 		if (body.getBurialState() != BurialState.ALL) {
 			yukkuriSink.begin(snapshot, list, body.getUniqueId());
 			YukkuriUtil.drawYukkuri(body, yukkuriSink);
+		}
+		if (body.getMessageBuffer() != null && !MyPane.isDisableScript()) {
+			Rectangle4y rect = body.getScreenRect();
+			snapshot.addMessage(body.getMessageBuffer(), rect.getX(), rect.getY(),
+					body.getMessageTextSize(), toArgb(body.getMessageBoxColor()),
+					toArgb(body.getMessageLineColor()), body.getMessageWindowStroke());
 		}
 		if (body == MyPane.getSelectedYukkuri()) {
 			Rectangle4y rect = body.getScreenRect();
@@ -375,6 +386,21 @@ public final class SnapshotBuilder {
 		int pivX = Translate.transSize(spr.getPivotX());
 		int pivY = Translate.transSize(spr.getPivotY());
 		spr.calcScreenRect(origin, pivX, pivY, sizeW, sizeH);
+	}
+
+	/**
+	 * メッセージ色を ARGB 値へ変換する。従来経路は色が未設定だと描画時に
+	 * 落ちるため、未設定 (null) は 0 (透明) として扱い、落とさない側に倒す。
+	 *
+	 * @param color 変換元の色 (null 可)
+	 * @return ARGB 値。null の場合は 0
+	 */
+	private static int toArgb(Color4y color) {
+		if (color == null) {
+			return 0;
+		}
+		return new Color(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha())
+				.getRGB();
 	}
 
 	/**
