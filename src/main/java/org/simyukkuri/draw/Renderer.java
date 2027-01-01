@@ -29,6 +29,7 @@ import org.simyukkuri.field.impl.Farm;
 import org.simyukkuri.field.impl.Pool;
 import org.simyukkuri.system.IconPool;
 import org.simyukkuri.system.LoggerYukkuri;
+import org.simyukkuri.system.PerformanceMetrics;
 import org.simyukkuri.system.Sprite;
 import org.simyukkuri.system.WorldState;
 import org.simyukkuri.ui.MainCommandUi;
@@ -39,7 +40,9 @@ import org.simyukkuri.visual.TerrainBillboard;
 
 final class Renderer {
 	void render(MyPane pane, Graphics g) {
+		long waitStart = PerformanceMetrics.startSample();
 		synchronized (SimYukkuri.lock) {
+			final long holdStart = PerformanceMetrics.renderLockAcquired(waitStart);
 			final WorldState map = GameWorld.get().getCurrentWorldState();
 
 			pane.getRenderQueue().clear();
@@ -415,6 +418,8 @@ final class Renderer {
 			if (LoggerYukkuri.isShow()) {
 				LoggerYukkuri.displayLog(g2);
 			}
+
+			PerformanceMetrics.renderLockReleased(holdStart);
 		}
 	}
 }
