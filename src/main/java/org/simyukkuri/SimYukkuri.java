@@ -291,6 +291,9 @@ public class SimYukkuri extends JFrame {
 		// 想定外のスレッド死をログに残す (Phase 1.5 から前倒し)
 		Bootstrap.installUncaughtExceptionLogger();
 
+		// Bootstrap を経ない直接起動でも、OOM 時にヒープダンプが残るようにする
+		Bootstrap.enableHeapDumpOnOutOfMemoryError();
+
 		// 起動時に実効ヒープを出し、config の heap 指定が効いたか検証可能にする
 		System.out.println("[SimYukkuri] maxHeap="
 				+ (Runtime.getRuntime().maxMemory() / (1024L * 1024L)) + " MB");

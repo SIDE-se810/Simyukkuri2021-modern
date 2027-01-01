@@ -3,6 +3,8 @@ package org.simyukkuri;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.sun.management.HotSpotDiagnosticMXBean;
+import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -25,6 +27,15 @@ public class BootstrapTest {
 		assertEquals("/path/to/game.jar", cmd.get(cpIndex + 1));
 		assertEquals("org.simyukkuri.SimYukkuri", cmd.get(cpIndex + 2));
 		assertEquals(Arrays.asList("a", "b"), cmd.subList(cmd.size() - 2, cmd.size()));
+	}
+
+	@Test
+	@DisplayName("ヒープダンプは実行時に有効化でき、VMオプションとして true と読み戻せる")
+	public void testEnableHeapDumpOnOutOfMemoryError() {
+		assertTrue(Bootstrap.enableHeapDumpOnOutOfMemoryError());
+		HotSpotDiagnosticMXBean bean =
+				ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class);
+		assertEquals("true", bean.getVMOption("HeapDumpOnOutOfMemoryError").getValue());
 	}
 
 	@Test
