@@ -49,6 +49,15 @@ public class Farm extends FieldShape {
 		texture = new TexturePaint(images, new Rectangle2D.Float(0, 0, images.getWidth(), images.getHeight()));
 	}
 
+	/**
+	 * 描画用テクスチャを返す (drawShape が使うものと同じ)。スナップショット構築用。
+	 *
+	 * @return テクスチャ (未ロードなら null)
+	 */
+	public static TexturePaint getTexture() {
+		return texture;
+	}
+
 	/** シェイプポップアップを持つかを返す（常に FARM）。 */
 	@Override
 	public ShapeMenuTarget hasShapePopup() {

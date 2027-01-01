@@ -25,6 +25,7 @@ Phase 0 で導入した起動設定ファイルの仕様。実装は
 | --- | --- | --- | --- |
 | `threads` | `auto` または整数 | `auto` | 下記参照 |
 | `renderer` | `java2d` / `gpu` | `java2d` | それ以外は `java2d` |
+| `renderpath` | `legacy` / `snapshot` | `legacy` | それ以外は `legacy` |
 | `heap` | MB 単位の数値、または `m` / `g` サフィックス付き文字列 | 未指定（JVM デフォルト） | 下記参照 |
 | `metrics` | `on` / `off` | `off` | `on` 以外は `off` |
 
@@ -39,6 +40,19 @@ Phase 0 で導入した起動設定ファイルの仕様。実装は
 
 - `java2d`: 従来描画（フォールバック）
 - `gpu`: GPU 描画（Phase 3 で有効化。それまでは読み捨て）
+
+### renderpath
+
+- Phase 2（ロック分離）の描画経路切替。`renderer`（Phase 3 の描画エンジン
+  切替）とは意味が衝突するため別キーにした
+- `legacy`: 従来経路。EDT が `SimYukkuri.lock` 内で全描画を行う
+- `snapshot`: ゲームスレッドが tick 直後に解決済み描画リスト DTO
+  （`org.simyukkuri.draw.FrameSnapshot`）を構築し、ダブルバッファで公開する
+- `snapshot` の場合のみ有効。それ以外（未設定・`legacy`・解釈不能な値）は
+  `legacy` に丸める。デフォルトは `legacy`
+- 段階移行: U1 では `snapshot` を指定しても構築と公開のみを行い、実際の
+  描画は従来経路のまま。DTO の消費（EDT のロックなし描画）は U3 で切り替わり、
+  既定の反転は U6 で判断する
 
 ### heap
 
@@ -58,6 +72,8 @@ Phase 0 で導入した起動設定ファイルの仕様。実装は
   保持時間、stepRun 時間、EDT のディスパッチ遅延を集計し、10 秒ごとに
   `[Metrics]` プレフィックス付きの行（系列ごとに件数・平均・最大）を
   標準出力へ出す。Phase 2（ロック分離）の設計判断に使う実測値取り専用
+- `renderpath = snapshot` のときは、スナップショット DTO の構築時間
+  （`snapshotBuild` 系列）も同じ行に集計される
 
 ## 旧スクリプトとの対応
 

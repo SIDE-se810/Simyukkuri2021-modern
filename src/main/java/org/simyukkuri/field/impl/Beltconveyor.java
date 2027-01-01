@@ -662,6 +662,17 @@ public class Beltconveyor extends FieldShape {
 		return direction;
 	}
 
+	/**
+	 * 現在の方向の描画用テクスチャを返す (drawShape が使うものと同じ)。
+	 * スナップショット構築用。セーブデータの対象外 (@Transient)。
+	 *
+	 * @return テクスチャ (未ロードなら null)
+	 */
+	@Transient
+	public TexturePaint getDrawTexture() {
+		return texture[direction.getDirect()];
+	}
+
 	/** ベルトの移動方向をセットする。 */
 	public void setDirection(DirectCombo direction) {
 		this.direction = direction;
