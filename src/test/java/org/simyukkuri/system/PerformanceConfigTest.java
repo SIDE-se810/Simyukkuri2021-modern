@@ -120,6 +120,17 @@ public class PerformanceConfigTest {
 	}
 
 	@Test
+	@DisplayName("renderpath: snapshot のみ snapshot、それ以外は legacy に丸める")
+	public void testRenderPath() throws Exception {
+		assertEquals("snapshot", loadFromText("[performance]\nrenderpath = snapshot\n").getRenderPath());
+		assertTrue(loadFromText("[performance]\nrenderpath = SNAPSHOT\n").isSnapshotRenderPath());
+		assertEquals("legacy", loadFromText("[performance]\nrenderpath = legacy\n").getRenderPath());
+		assertFalse(loadFromText("[performance]\nrenderpath = legacy\n").isSnapshotRenderPath());
+		assertEquals("legacy", loadFromText("[performance]\nrenderpath = bogus\n").getRenderPath());
+		assertEquals("legacy", loadFromText("[performance]\n").getRenderPath());
+	}
+
+	@Test
 	@DisplayName("metrics: on のみ有効、それ以外 (未設定・off・不正値) は無効")
 	public void testMetrics() throws Exception {
 		assertTrue(loadFromText("[performance]\nmetrics = on\n").isMetricsEnabled());

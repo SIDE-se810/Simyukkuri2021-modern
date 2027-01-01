@@ -57,7 +57,9 @@ public final class PerformanceMetrics {
 		/** EDT 側: SimYukkuri.lock の保持時間 (= 描画時間) */
 		RENDER_LOCK_HOLD,
 		/** EDT のディスパッチ遅延 */
-		EDT_LATENCY
+		EDT_LATENCY,
+		/** ゲーム側: スナップショット DTO の構築時間 (Phase 2) */
+		SNAPSHOT_BUILD
 	}
 
 	/**
@@ -239,6 +241,18 @@ public final class PerformanceMetrics {
 	}
 
 	/**
+	 * スナップショット DTO の構築時間を記録する (Phase 2)。
+	 *
+	 * @param start {@link #startSample()} で取得した開始時刻
+	 */
+	public static void recordSnapshotBuild(long start) {
+		if (!enabled || start == 0L) {
+			return;
+		}
+		STATS[Series.SNAPSHOT_BUILD.ordinal()].record(System.nanoTime() - start);
+	}
+
+	/**
 	 * EDT のディスパッチ遅延を記録する。
 	 *
 	 * @param latencyNanos 遅延 (ナノ秒)
@@ -309,8 +323,10 @@ public final class PerformanceMetrics {
 		Snapshot renderWait = snapshotAndReset(Series.RENDER_LOCK_WAIT);
 		Snapshot renderHold = snapshotAndReset(Series.RENDER_LOCK_HOLD);
 		Snapshot edt = snapshotAndReset(Series.EDT_LATENCY);
+		Snapshot snapshotBuild = snapshotAndReset(Series.SNAPSHOT_BUILD);
 		long total = gameWait.getCount() + gameHold.getCount() + stepRun.getCount()
-				+ renderWait.getCount() + renderHold.getCount() + edt.getCount();
+				+ renderWait.getCount() + renderHold.getCount() + edt.getCount()
+				+ snapshotBuild.getCount();
 		if (total == 0L) {
 			return;
 		}
@@ -321,6 +337,7 @@ public final class PerformanceMetrics {
 		appendSeries(sb, "renderLockWait", renderWait);
 		appendSeries(sb, "renderLockHold", renderHold);
 		appendSeries(sb, "edtLatency", edt);
+		appendSeries(sb, "snapshotBuild", snapshotBuild);
 		System.out.println(sb.toString());
 	}
 

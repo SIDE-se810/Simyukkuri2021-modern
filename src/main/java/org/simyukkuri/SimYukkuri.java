@@ -28,6 +28,7 @@ import javax.swing.SwingWorker;
 import javax.swing.border.EmptyBorder;
 import org.simyukkuri.command.GadgetMenu;
 import org.simyukkuri.draw.MyPane;
+import org.simyukkuri.draw.SnapshotBuilder;
 import org.simyukkuri.draw.TerrainField;
 import org.simyukkuri.draw.Translate;
 import org.simyukkuri.engine.ModLoader;
@@ -300,6 +301,13 @@ public class SimYukkuri extends JFrame {
 			PerformanceMetrics.setEnabled(true);
 			PerformanceMetrics.startReporter();
 			System.out.println("[SimYukkuri] metrics=on");
+		}
+
+		// Phase 2 のスナップショット構築は ini の renderpath = snapshot のときだけ有効化する
+		// (U1 の間は構築と公開のみで、実際の描画は従来経路のまま)
+		if (config.isSnapshotRenderPath()) {
+			SnapshotBuilder.setEnabled(true);
+			System.out.println("[SimYukkuri] renderpath=snapshot");
 		}
 
 		try {

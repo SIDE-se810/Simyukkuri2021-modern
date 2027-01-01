@@ -2,6 +2,8 @@ package org.simyukkuri.engine;
 
 import org.simyukkuri.SimYukkuri;
 import org.simyukkuri.draw.MyPane;
+import org.simyukkuri.draw.SnapshotBuilder;
+import org.simyukkuri.draw.SnapshotExchange;
 import org.simyukkuri.system.LoggerYukkuri;
 import org.simyukkuri.system.PerformanceMetrics;
 import org.simyukkuri.ui.MainCommandUi;
@@ -13,6 +15,7 @@ import org.simyukkuri.util.GameWorld;
  */
 public final class GameLoop {
 	private final MyPane pane;
+	private final SnapshotBuilder snapshotBuilder = new SnapshotBuilder();
 
 	/**
 	 * ゲームループを指定パネルと関連付けて初期化する。
@@ -58,6 +61,16 @@ public final class GameLoop {
 							pane.getTerrarium().stepRun();
 						} finally {
 							PerformanceMetrics.recordStepRun(stepStart);
+						}
+						// Phase 2: tick 完了時点の整合した状態を DTO 化する。
+						// stepRun と同じロック保持区間に置く (設計ドキュメント §5.2)
+						if (SnapshotBuilder.isEnabled()) {
+							long buildStart = PerformanceMetrics.startSample();
+							try {
+								snapshotBuilder.build(SnapshotExchange.getInstance());
+							} finally {
+								PerformanceMetrics.recordSnapshotBuild(buildStart);
+							}
 						}
 					} finally {
 						PerformanceMetrics.gameLockReleased(stepHoldStart);

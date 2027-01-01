@@ -32,6 +32,8 @@ public final class PerformanceConfig {
 	public static final String DEFAULT_THREADS = "auto";
 	/** renderer のデフォルト */
 	public static final String DEFAULT_RENDERER = "java2d";
+	/** renderpath のデフォルト (従来経路) */
+	public static final String DEFAULT_RENDER_PATH = "legacy";
 	/** heap 未指定を表す値 */
 	public static final long HEAP_UNSPECIFIED = -1L;
 
@@ -186,6 +188,34 @@ public final class PerformanceConfig {
 			return "gpu";
 		}
 		return DEFAULT_RENDERER;
+	}
+
+	/**
+	 * renderpath の値 (Phase 2 ロック分離の描画経路)。
+	 *
+	 * <p>{@code snapshot} の場合のみスナップショット経路 (ゲームスレッドが
+	 * 解決済み描画リスト DTO を構築し、公開する)。それ以外 (未設定・
+	 * {@code legacy}・解釈不能な値) はすべて従来経路 {@code legacy} に丸める。
+	 * デフォルトは {@code legacy} で、U1 の間は snapshot を指定しても
+	 * 実際の描画は従来経路のまま (DTO の消費は U3)。
+	 *
+	 * @return "snapshot" または "legacy"
+	 */
+	public String getRenderPath() {
+		String v = performanceValues.get("renderpath");
+		if (v != null && v.trim().equalsIgnoreCase("snapshot")) {
+			return "snapshot";
+		}
+		return DEFAULT_RENDER_PATH;
+	}
+
+	/**
+	 * renderpath が snapshot かどうか。
+	 *
+	 * @return snapshot なら true
+	 */
+	public boolean isSnapshotRenderPath() {
+		return "snapshot".equals(getRenderPath());
 	}
 
 	/**

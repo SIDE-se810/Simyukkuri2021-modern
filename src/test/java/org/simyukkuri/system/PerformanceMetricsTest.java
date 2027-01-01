@@ -100,6 +100,24 @@ public class PerformanceMetricsTest {
 		}
 	}
 
+	@Test
+	@DisplayName("有効時は snapshotBuild 系列に記録され、開始値 0 は no-op")
+	public void testSnapshotBuildRecorded() {
+		PerformanceMetrics.setEnabled(true);
+		try {
+			drainAll();
+			long start = PerformanceMetrics.startSample();
+			PerformanceMetrics.recordSnapshotBuild(start);
+			assertEquals(1L,
+					PerformanceMetrics.snapshotAndReset(Series.SNAPSHOT_BUILD).getCount());
+			PerformanceMetrics.recordSnapshotBuild(0L);
+			assertEquals(0L,
+					PerformanceMetrics.snapshotAndReset(Series.SNAPSHOT_BUILD).getCount());
+		} finally {
+			PerformanceMetrics.setEnabled(false);
+		}
+	}
+
 	private void drainAll() {
 		for (Series series : Series.values()) {
 			PerformanceMetrics.snapshotAndReset(series);
