@@ -36,6 +36,8 @@ import org.simyukkuri.engine.World;
 import org.simyukkuri.entity.core.living.yukkuri.Dna;
 import org.simyukkuri.system.IconPool;
 import org.simyukkuri.system.ItemMenu;
+import org.simyukkuri.system.PerformanceConfig;
+import org.simyukkuri.system.PerformanceMetrics;
 import org.simyukkuri.ui.InputController;
 import org.simyukkuri.ui.MainCommandUi;
 import org.simyukkuri.ui.listener.MouseInputController;
@@ -285,9 +287,20 @@ public class SimYukkuri extends JFrame {
 	 */
 	public static void main(String[] args) {
 
+		// 想定外のスレッド死をログに残す (Phase 1.5 から前倒し)
+		Bootstrap.installUncaughtExceptionLogger();
+
 		// 起動時に実効ヒープを出し、config の heap 指定が効いたか検証可能にする
 		System.out.println("[SimYukkuri] maxHeap="
 				+ (Runtime.getRuntime().maxMemory() / (1024L * 1024L)) + " MB");
+
+		// Phase 1 の計測ロギングは ini の metrics = on のときだけ有効化する
+		PerformanceConfig config = PerformanceConfig.load();
+		if (config.isMetricsEnabled()) {
+			PerformanceMetrics.setEnabled(true);
+			PerformanceMetrics.startReporter();
+			System.out.println("[SimYukkuri] metrics=on");
+		}
 
 		try {
 			ModLoader.setJarPath();
