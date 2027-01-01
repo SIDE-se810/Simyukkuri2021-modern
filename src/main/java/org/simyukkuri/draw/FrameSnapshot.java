@@ -745,6 +745,8 @@ public final class FrameSnapshot {
 	public static final class HitEntryList {
 		private int[] data = new int[HIT_STRIDE * 16];
 		private int count;
+
+		/** @param entry ヒット判定エントリ */
 		public void add(int[] entry) {
 			if (entry.length < HIT_STRIDE) {
 				throw new IllegalArgumentException("hit entry is shorter than HIT_STRIDE");

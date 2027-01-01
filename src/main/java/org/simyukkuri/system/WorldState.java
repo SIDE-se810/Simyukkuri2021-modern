@@ -1084,8 +1084,12 @@ public class WorldState implements Serializable {
 	@JsonIgnore
 	public Entity resolveEntity(int id) {
 		Entity entity = getEntityIndex().get(Integer.valueOf(id));
-		if (entity != null && !entity.isRemoved()) return entity;
-		if (entity != null) unregisterEntity(id);
+		if (entity != null && !entity.isRemoved()) {
+			return entity;
+		}
+		if (entity != null) {
+			unregisterEntity(id);
+		}
 		rebuildEntityIndex();
 		entity = entityIndex.get(Integer.valueOf(id));
 		return entity == null || entity.isRemoved() ? null : entity;

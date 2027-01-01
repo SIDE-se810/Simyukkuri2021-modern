@@ -16,11 +16,11 @@ import org.simyukkuri.draw.RenderOrderComparator;
 import org.simyukkuri.draw.Translate;
 import org.simyukkuri.engine.World;
 import org.simyukkuri.entity.core.Entity;
-import org.simyukkuri.entity.core.world.mobile.Shit;
-import org.simyukkuri.entity.core.world.item.BeltconveyorObj;
 import org.simyukkuri.entity.core.living.yukkuri.Yukkuri;
 import org.simyukkuri.entity.core.living.yukkuri.impl.Reimu;
 import org.simyukkuri.entity.core.world.bodylinked.Stalk;
+import org.simyukkuri.entity.core.world.item.BeltconveyorObj;
+import org.simyukkuri.entity.core.world.mobile.Shit;
 import org.simyukkuri.util.WorldTestHelper;
 
 class MouseInputControllerHitEquivalenceTest {
@@ -55,14 +55,14 @@ class MouseInputControllerHitEquivalenceTest {
 		FrameSnapshot snapshot = snapshotOf(rear, front);
 
 		Entity legacy = controller.getUpFrontForLegacyTest(HIT_X + 1, HIT_Y + 1, false);
-		int legacyOffsetX = controller.getOXForTest();
-		int legacyOffsetY = controller.getOYForTest();
+		int legacyOffsetX = controller.getOxForTest();
+		int legacyOffsetY = controller.getOyForTest();
 		Entity dto = controller.getUpFrontForSnapshotTest(snapshot, HIT_X + 1, HIT_Y + 1, false);
 
 		assertSame(front, legacy);
 		assertSame(legacy, dto);
-		assertEquals(legacyOffsetX, controller.getOXForTest());
-		assertEquals(legacyOffsetY, controller.getOYForTest());
+		assertEquals(legacyOffsetX, controller.getOxForTest());
+		assertEquals(legacyOffsetY, controller.getOyForTest());
 	}
 
 	@Test
@@ -181,14 +181,14 @@ class MouseInputControllerHitEquivalenceTest {
 		snapshot.getHitEntries().add(relationEntry(stalk, body, body, false));
 
 		Entity legacy = controller.getUpFrontForLegacyTest(HIT_X + 1, HIT_Y + 1, false);
-		int legacyOffsetX = controller.getOXForTest();
-		int legacyOffsetY = controller.getOYForTest();
+		int legacyOffsetX = controller.getOxForTest();
+		int legacyOffsetY = controller.getOyForTest();
 		Entity dto = controller.getUpFrontForSnapshotTest(snapshot, HIT_X + 1, HIT_Y + 1, false);
 
 		assertSame(body, legacy);
 		assertSame(legacy, dto);
-		assertEquals(legacyOffsetX, controller.getOXForTest());
-		assertEquals(legacyOffsetY, controller.getOYForTest());
+		assertEquals(legacyOffsetX, controller.getOxForTest());
+		assertEquals(legacyOffsetY, controller.getOyForTest());
 	}
 
 	@Test
@@ -247,8 +247,11 @@ class MouseInputControllerHitEquivalenceTest {
 		for (int i = 0; i < bases.length; i++) {
 			Entity target = targets[i];
 			Rectangle4y shape = new Rectangle4y();
-			if (target instanceof Yukkuri) ((Yukkuri) target).getExpandShape(shape);
-			else target.getBoundaryShape(shape);
+			if (target instanceof Yukkuri) {
+				((Yukkuri) target).getExpandShape(shape);
+			} else {
+				target.getBoundaryShape(shape);
+			}
 			int base = bases[i];
 			Rectangle4y rect = target.getScreenRect();
 			entry[base + FrameSnapshot.HIT_TARGET] = target.getObjId();
@@ -280,9 +283,15 @@ class MouseInputControllerHitEquivalenceTest {
 	private static final class TestBelt extends BeltconveyorObj {
 		private static final long serialVersionUID = 1L;
 		private final boolean secondaryContains;
-		TestBelt(boolean contains) { secondaryContains = contains; }
+
+		TestBelt(boolean contains) {
+			secondaryContains = contains;
+		}
+
 		@Override
-		public boolean checkContain(int x, int y, boolean isField) { return secondaryContains; }
+		public boolean checkContain(int x, int y, boolean isField) {
+			return secondaryContains;
+		}
 	}
 
 	private FrameSnapshot snapshotOf(Shit... entities) {

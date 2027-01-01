@@ -66,7 +66,9 @@ public class MouseInputController extends MouseAdapter {
 	private Entity getUpFront(int mx, int my, boolean stalkMode, HitCandidates hitCandidates) {
 		if (SnapshotBuilder.isEnabled() && hitCandidates != null) {
 			Entity snapshotHit = validateHitCandidates(hitCandidates, stalkMode, mx, my, false);
-			if (snapshotHit != null) return snapshotHit;
+			if (snapshotHit != null) {
+				return snapshotHit;
+			}
 			return validateHitCandidates(hitCandidates, stalkMode, mx, my, true);
 		}
 		list4sort.clear();
@@ -150,7 +152,9 @@ public class MouseInputController extends MouseAdapter {
 	private HitCandidates collectHitCandidates(int mx, int my) {
 		SnapshotExchange exchange = SnapshotExchange.getInstance();
 		FrameSnapshot snapshot = exchange.acquireLatest();
-		if (snapshot == null) return null;
+		if (snapshot == null) {
+			return null;
+		}
 		HitCandidates result = new HitCandidates();
 		try {
 			copyHitCandidates(snapshot.getHitEntries(), mx, my, false, result.normalPrimary, false);
@@ -183,7 +187,9 @@ public class MouseInputController extends MouseAdapter {
 			}
 			if (contains) {
 				int[] copy = new int[FrameSnapshot.HIT_STRIDE];
-				for (int field = 0; field < copy.length; field++) copy[field] = entries.getValue(i, field);
+				for (int field = 0; field < copy.length; field++) {
+					copy[field] = entries.getValue(i, field);
+				}
 				candidates.add(copy);
 			}
 		}
@@ -200,18 +206,28 @@ public class MouseInputController extends MouseAdapter {
 			org.simyukkuri.system.WorldState worldState = org.simyukkuri.util.GameWorld.getCurrentWorldState();
 			Entity source = worldState.resolveEntity(entry[FrameSnapshot.HIT_SOURCE]);
 			Entity target = worldState.resolveEntity(entry[base + FrameSnapshot.HIT_TARGET]);
-			if (source == null || target == null) continue;
-			if (!secondary && !source.isCanGrab()) continue;
+			if (source == null || target == null) {
+				continue;
+			}
+			if (!secondary && !source.isCanGrab()) {
+				continue;
+			}
 			Entity resolved = source;
 			if (stalkMode && source instanceof Yukkuri) {
 				Yukkuri body = (Yukkuri) source;
-				if (body.getStalks() != null && !body.getStalks().isEmpty()) resolved = body.getStalks().get(0);
+				if (body.getStalks() != null && !body.getStalks().isEmpty()) {
+					resolved = body.getStalks().get(0);
+				}
 			} else if (!stalkMode && source instanceof Stalk) {
 				Yukkuri body = org.simyukkuri.util.GameWorld.get().getCurrentWorldState().getYukkuriRegistry()
 						.get(((Stalk) source).getPlantYukkuri());
-				if (body != null) resolved = body;
+				if (body != null) {
+					resolved = body;
+				}
 			}
-			if (resolved != target) continue;
+			if (resolved != target) {
+				continue;
+			}
 			if (!secondary) {
 				oX = entry[base + FrameSnapshot.HIT_ORIGIN_X] - mx;
 				oY = entry[base + FrameSnapshot.HIT_ORIGIN_Y] - my;
@@ -230,16 +246,21 @@ public class MouseInputController extends MouseAdapter {
 		final List<int[]> normalSecondary = new LinkedList<int[]>();
 		final List<int[]> stalkPrimary = new LinkedList<int[]>();
 		final List<int[]> stalkSecondary = new LinkedList<int[]>();
-		HitCandidates() { }
+		HitCandidates() {
+		}
 	}
 
 	Entity getUpFrontForLegacyTest(int mx, int my, boolean stalkMode) {
 		return getUpFront(mx, my, stalkMode, null);
 	}
 
-	int getOXForTest() { return oX; }
+	int getOxForTest() {
+		return oX;
+	}
 
-	int getOYForTest() { return oY; }
+	int getOyForTest() {
+		return oY;
+	}
 
 	Entity getUpFrontForSnapshotTest(FrameSnapshot snapshot, int mx, int my, boolean stalkMode) {
 		HitCandidates candidates = new HitCandidates();
@@ -252,7 +273,9 @@ public class MouseInputController extends MouseAdapter {
 	}
 
 	private HitCandidates prepareHitCandidates(MouseEvent event) {
-		if (!SnapshotBuilder.isEnabled() || SnapshotExchange.getInstance().peekPublished() == null) return null;
+		if (!SnapshotBuilder.isEnabled() || SnapshotExchange.getInstance().peekPublished() == null) {
+			return null;
+		}
 		int[] position = new int[2];
 		Translate.transCanvasToField(event.getX(), event.getY(), position);
 		return collectHitCandidates(position[0], position[1]);

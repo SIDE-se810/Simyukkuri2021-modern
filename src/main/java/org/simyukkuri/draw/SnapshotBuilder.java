@@ -147,8 +147,8 @@ public final class SnapshotBuilder {
 			boolean forceBoundary) {
 		Entity normal = resolveHitTarget(source, world, false);
 		Entity stalk = resolveHitTarget(source, world, true);
-		Rectangle4y normalRect = normal.getScreenRect();
-		Rectangle4y stalkRect = stalk.getScreenRect();
+		final Rectangle4y normalRect = normal.getScreenRect();
+		final Rectangle4y stalkRect = stalk.getScreenRect();
 		int[] entry = new int[FrameSnapshot.HIT_STRIDE];
 		entry[FrameSnapshot.HIT_SOURCE] = source.getObjId();
 		entry[FrameSnapshot.HIT_RELATION] = hitRelation(source, normal, stalk);
@@ -178,14 +178,20 @@ public final class SnapshotBuilder {
 		} else if (!stalkMode && source instanceof Stalk) {
 			Yukkuri body = world.getCurrentWorldState().getYukkuriRegistry()
 					.get(((Stalk) source).getPlantYukkuri());
-			if (body != null) return body;
+			if (body != null) {
+				return body;
+			}
 		}
 		return source;
 	}
 
 	private int hitRelation(Entity source, Entity normal, Entity stalk) {
-		if (source instanceof Stalk && normal != source) return normal.getObjId();
-		if (source instanceof Yukkuri && stalk != source) return stalk.getObjId();
+		if (source instanceof Stalk && normal != source) {
+			return normal.getObjId();
+		}
+		if (source instanceof Yukkuri && stalk != source) {
+			return stalk.getObjId();
+		}
 		return -1;
 	}
 
