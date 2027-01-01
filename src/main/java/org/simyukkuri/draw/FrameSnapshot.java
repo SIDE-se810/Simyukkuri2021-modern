@@ -1,6 +1,7 @@
 package org.simyukkuri.draw;
 
 import java.awt.Paint;
+import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ import java.util.Map;
  * ソートまで終えた結果を値だけの形で詰める。含まれるのはプリミティブ (int) と
  * 不変参照 ({@link BufferedImage}、テクスチャ {@link Paint}、変換のコピー) のみで、
  * 可変オブジェクト (Entity / Yukkuri / Sprite / WorldState) への参照は一切含めない。
- * EDT 側はこの DTO をロックなしで読み、画像の blit だけを行う (消費側は U3 で実装)。
+ * EDT 側はこの DTO をロックなしで読み、画像の blit だけを行う (消費側は {@link SnapshotRenderer}、U3 で実装)。
  *
  * <p>バッファは {@link SnapshotExchange} が 2 面を使い回す。再利用のため
  * {@link #reset(long, int)} で件数とテーブルを初期化し、配列容量は保持する。
@@ -66,6 +67,22 @@ public final class FrameSnapshot {
 	/** 切り出し矩形エントリの int ストライド (sx1 + sy1 + sx2 + sy2) */
 	static final int CROP_STRIDE = 4;
 
+	/** ピン留め矩形エントリの int ストライド (x + y + w + h) */
+	static final int PINNED_STRIDE = 4;
+
+	/** メッセージエントリの int ストライド (矩形 x + y、文字サイズ、枠色、線色) */
+	static final int MESSAGE_STRIDE = 5;
+	/** メッセージエントリ内の矩形 X の位置 */
+	static final int MESSAGE_RECT_X = 0;
+	/** メッセージエントリ内の矩形 Y の位置 */
+	static final int MESSAGE_RECT_Y = 1;
+	/** メッセージエントリ内の文字サイズの位置 */
+	static final int MESSAGE_FONT_SIZE = 2;
+	/** メッセージエントリ内の枠色 (ARGB) の位置 */
+	static final int MESSAGE_BOX_ARGB = 3;
+	/** メッセージエントリ内の線色 (ARGB) の位置 */
+	static final int MESSAGE_LINE_ARGB = 4;
+
 	private long seq;
 	private int worldGeneration;
 	private int dayState;
@@ -99,6 +116,14 @@ public final class FrameSnapshot {
 	private int[] barrierData = new int[SHAPE_STRIDE * 16];
 	private int barrierCount;
 
+	private int[] pinnedData = new int[PINNED_STRIDE * 16];
+	private int pinnedCount;
+
+	private final List<String> messageTexts = new ArrayList<String>();
+	private final List<Stroke> messageStrokes = new ArrayList<Stroke>();
+	private int[] messageData = new int[MESSAGE_STRIDE * 16];
+	private int messageCount;
+
 	/**
 	 * フレームの内容を初期化する。配列容量は保持したまま件数とテーブルを空にする。
 	 *
@@ -128,6 +153,10 @@ public final class FrameSnapshot {
 		cropCount = 0;
 		fieldShapeCount = 0;
 		barrierCount = 0;
+		pinnedCount = 0;
+		messageTexts.clear();
+		messageStrokes.clear();
+		messageCount = 0;
 	}
 
 	/**
@@ -587,6 +616,116 @@ public final class FrameSnapshot {
 	 */
 	public int getBarrierValue(int barrierIndex, int offset) {
 		return barrierData[barrierIndex * SHAPE_STRIDE + offset];
+	}
+
+	/**
+	 * ピン留め個体の矩形 (ターゲットマーク描画用) を追加する。
+	 * 値は従来経路が個体の screenRect から読んでいた解決済みの値そのもの。
+	 *
+	 * @param x 矩形の X
+	 * @param y 矩形の Y
+	 * @param w 矩形の幅
+	 * @param h 矩形の高さ
+	 */
+	public void addPinnedRect(int x, int y, int w, int h) {
+		if ((pinnedCount + 1) * PINNED_STRIDE > pinnedData.length) {
+			pinnedData = Arrays.copyOf(pinnedData, pinnedData.length * 2);
+		}
+		int base = pinnedCount * PINNED_STRIDE;
+		pinnedData[base] = x;
+		pinnedData[base + 1] = y;
+		pinnedData[base + 2] = w;
+		pinnedData[base + 3] = h;
+		pinnedCount++;
+	}
+
+	/**
+	 * ピン留め矩形の件数を返す。
+	 *
+	 * @return 件数
+	 */
+	public int getPinnedCount() {
+		return pinnedCount;
+	}
+
+	/**
+	 * ピン留め矩形の 1 要素を返す。
+	 *
+	 * @param pinnedIndex ピン留め索引
+	 * @param offset エントリ内の位置 (0=X、1=Y、2=幅、3=高さ)
+	 * @return 要素の値
+	 */
+	public int getPinnedValue(int pinnedIndex, int offset) {
+		return pinnedData[pinnedIndex * PINNED_STRIDE + offset];
+	}
+
+	/**
+	 * 吹き出しメッセージのエントリを追加する。文字列は不変のため参照のまま、
+	 * 色は {@code Color4y} から ARGB 値化して保持する。ストロークは
+	 * 描画専用に使われる不変オブジェクトのため参照のまま保持する。
+	 *
+	 * @param text 吹き出し本文
+	 * @param rectX 個体のスクリーン矩形の X (吹き出し位置計算用)
+	 * @param rectY 個体のスクリーン矩形の Y
+	 * @param fontSize 文字サイズ (120 は特殊フォント分岐)
+	 * @param boxArgb 枠の塗り色 (ARGB)
+	 * @param lineArgb 枠と文字の色 (ARGB)
+	 * @param stroke 枠のストローク (null 可)
+	 */
+	public void addMessage(String text, int rectX, int rectY, int fontSize, int boxArgb,
+			int lineArgb, Stroke stroke) {
+		if ((messageCount + 1) * MESSAGE_STRIDE > messageData.length) {
+			messageData = Arrays.copyOf(messageData, messageData.length * 2);
+		}
+		int base = messageCount * MESSAGE_STRIDE;
+		messageData[base + MESSAGE_RECT_X] = rectX;
+		messageData[base + MESSAGE_RECT_Y] = rectY;
+		messageData[base + MESSAGE_FONT_SIZE] = fontSize;
+		messageData[base + MESSAGE_BOX_ARGB] = boxArgb;
+		messageData[base + MESSAGE_LINE_ARGB] = lineArgb;
+		messageTexts.add(text);
+		messageStrokes.add(stroke);
+		messageCount++;
+	}
+
+	/**
+	 * メッセージの件数を返す。
+	 *
+	 * @return 件数
+	 */
+	public int getMessageCount() {
+		return messageCount;
+	}
+
+	/**
+	 * メッセージの本文を返す。
+	 *
+	 * @param messageIndex メッセージ索引
+	 * @return 本文
+	 */
+	public String getMessageText(int messageIndex) {
+		return messageTexts.get(messageIndex);
+	}
+
+	/**
+	 * メッセージエントリの 1 要素を返す。
+	 *
+	 * @param messageIndex メッセージ索引
+	 * @param offset エントリ内の位置 ({@link #MESSAGE_RECT_X} 等)
+	 * @return 要素の値
+	 */
+	public int getMessageValue(int messageIndex, int offset) {
+		return messageData[messageIndex * MESSAGE_STRIDE + offset];
+	}
+
+	/**
+	 * メッセージの枠ストロークを返す。
+	 *
+	 * @param messageIndex メッセージ索引
+	 * @return ストローク (未設定なら null)
+	 */
+	public Stroke getMessageStroke(int messageIndex) {
+		return messageStrokes.get(messageIndex);
 	}
 
 	/**

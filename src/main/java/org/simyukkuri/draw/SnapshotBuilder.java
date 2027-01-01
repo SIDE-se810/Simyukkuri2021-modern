@@ -35,8 +35,9 @@ import org.simyukkuri.visual.TerrainBillboard;
  * 保持したまま実行し、その tick の描画に必要な情報を「解決済み」
  * (レイヤー選択・矩形計算・ソート完了) の値リストとして {@link FrameSnapshot}
  * に詰め、{@link SnapshotExchange} 経由で公開する。EDT 側の消費 (blit のみ) は
- * U3 で実装するため、U1 の間は {@code renderpath = snapshot} 指定時に
- * 構築と公開だけを行い、実際の描画は従来経路 (Renderer) が担う。
+ * U3 で実装した ({@link SnapshotRenderer})。{@code renderpath = snapshot}
+ * 指定時は構築・公開に加えて描画もスナップショット経路で行う
+ * (デフォルトは legacy のまま。反転は U6)。
  *
  * <p>対象は全レイヤー: 地形・ビルボード、フィールド図形、
  * プラットフォーム、物 / うんうん / 吐餡 / エフェクト (前面含む) と
@@ -292,9 +293,20 @@ public final class SnapshotBuilder {
 		braidSprite.getScreenRect()[1].setY(braidSprite.getScreenRect()[1].getY() - zoffset);
 		body.setScreenPivot(tmpPoint);
 		body.setScreenRect(bodyExpandedSprite.getScreenRect()[0]);
+		if (body.isPinned()) {
+			Rectangle4y pinnedRect = bodyExpandedSprite.getScreenRect()[0];
+			snapshot.addPinnedRect(pinnedRect.getX(), pinnedRect.getY(), pinnedRect.getWidth(),
+					pinnedRect.getHeight());
+		}
 		if (body.getBurialState() != BurialState.ALL) {
 			yukkuriSink.begin(snapshot, list, body.getUniqueId());
 			YukkuriUtil.drawYukkuri(body, yukkuriSink);
+		}
+		if (body.getMessageBuffer() != null && !MyPane.isDisableScript()) {
+			Rectangle4y rect = body.getScreenRect();
+			snapshot.addMessage(body.getMessageBuffer(), rect.getX(), rect.getY(),
+					body.getMessageTextSize(), toArgb(body.getMessageBoxColor()),
+					toArgb(body.getMessageLineColor()), body.getMessageWindowStroke());
 		}
 		if (body == MyPane.getSelectedYukkuri()) {
 			Rectangle4y rect = body.getScreenRect();
@@ -375,6 +387,21 @@ public final class SnapshotBuilder {
 		int pivX = Translate.transSize(spr.getPivotX());
 		int pivY = Translate.transSize(spr.getPivotY());
 		spr.calcScreenRect(origin, pivX, pivY, sizeW, sizeH);
+	}
+
+	/**
+	 * メッセージ色を ARGB 値へ変換する。従来経路は色が未設定だと描画時に
+	 * 落ちるため、未設定 (null) は 0 (透明) として扱い、落とさない側に倒す。
+	 *
+	 * @param color 変換元の色 (null 可)
+	 * @return ARGB 値。null の場合は 0
+	 */
+	private static int toArgb(Color4y color) {
+		if (color == null) {
+			return 0;
+		}
+		return new Color(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha())
+				.getRGB();
 	}
 
 	/**

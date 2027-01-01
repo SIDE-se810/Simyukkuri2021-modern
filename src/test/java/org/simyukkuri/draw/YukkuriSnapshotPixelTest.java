@@ -32,6 +32,7 @@ import org.simyukkuri.enums.Numbering;
 import org.simyukkuri.enums.TickResult;
 import org.simyukkuri.enums.YukkuriRank;
 import org.simyukkuri.enums.YukkuriType;
+import org.simyukkuri.system.BasicStrokeEx;
 import org.simyukkuri.system.Sprite;
 import org.simyukkuri.util.GameWorld;
 import org.simyukkuri.util.WorldTestHelper;
@@ -656,6 +657,46 @@ public class YukkuriSnapshotPixelTest {
 		assertTrue(cropCount >= 5, "レイヤーは複数件あるはず (実際: " + cropCount + ")");
 		assertEquals(cropCount, snapshot.getCropCount(),
 				"切り出し矩形テーブルの件数は切り出し付きエントリと一致する");
+	}
+
+	@Test
+	@DisplayName("ピン留め個体: 解決済み矩形が DTO のピン留めリストへ取り込まれる")
+	public void testPinnedRectCaptured() {
+		Marisa dtoBody = createMarisa();
+		dtoBody.setPinned(true);
+		World world = newWorldWith(dtoBody);
+		FrameSnapshot snapshot = buildSnapshot(world);
+		assertEquals(1, snapshot.getPinnedCount());
+		Rectangle4y rect = dtoBody.getScreenRect();
+		assertEquals(rect.getX(), snapshot.getPinnedValue(0, 0));
+		assertEquals(rect.getY(), snapshot.getPinnedValue(0, 1));
+		assertEquals(rect.getWidth(), snapshot.getPinnedValue(0, 2));
+		assertEquals(rect.getHeight(), snapshot.getPinnedValue(0, 3));
+	}
+
+	@Test
+	@DisplayName("メッセージ: 本文・矩形・文字サイズ・色・ストロークが DTO へ取り込まれる")
+	public void testMessageCaptured() {
+		Marisa dtoBody = createMarisa();
+		BasicStrokeEx stroke = new BasicStrokeEx(2.0f);
+		dtoBody.setMessageBuffer("test message");
+		dtoBody.setMessageTextSize(12);
+		dtoBody.setMessageBoxColor(new Color4y(10, 20, 30, 40));
+		dtoBody.setMessageLineColor(new Color4y(50, 60, 70, 80));
+		dtoBody.setMessageWindowStroke(stroke);
+		World world = newWorldWith(dtoBody);
+		FrameSnapshot snapshot = buildSnapshot(world);
+		assertEquals(1, snapshot.getMessageCount());
+		assertEquals("test message", snapshot.getMessageText(0));
+		Rectangle4y rect = dtoBody.getScreenRect();
+		assertEquals(rect.getX(), snapshot.getMessageValue(0, FrameSnapshot.MESSAGE_RECT_X));
+		assertEquals(rect.getY(), snapshot.getMessageValue(0, FrameSnapshot.MESSAGE_RECT_Y));
+		assertEquals(12, snapshot.getMessageValue(0, FrameSnapshot.MESSAGE_FONT_SIZE));
+		assertEquals(new java.awt.Color(10, 20, 30, 40).getRGB(),
+				snapshot.getMessageValue(0, FrameSnapshot.MESSAGE_BOX_ARGB));
+		assertEquals(new java.awt.Color(50, 60, 70, 80).getRGB(),
+				snapshot.getMessageValue(0, FrameSnapshot.MESSAGE_LINE_ARGB));
+		assertEquals(stroke, snapshot.getMessageStroke(0));
 	}
 
 	@Test

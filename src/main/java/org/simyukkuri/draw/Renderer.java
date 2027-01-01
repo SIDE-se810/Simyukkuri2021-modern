@@ -40,6 +40,11 @@ import org.simyukkuri.visual.TerrainBillboard;
 
 final class Renderer {
 	void render(MyPane pane, Graphics g) {
+		if (SnapshotBuilder.isEnabled()) {
+			// Phase 2 ロック分離 (U3): スナップショット経路はロックを取らず DTO を blit する
+			new SnapshotRenderer().render(pane, g);
+			return;
+		}
 		long waitStart = PerformanceMetrics.startSample();
 		synchronized (SimYukkuri.lock) {
 			final long holdStart = PerformanceMetrics.renderLockAcquired(waitStart);
