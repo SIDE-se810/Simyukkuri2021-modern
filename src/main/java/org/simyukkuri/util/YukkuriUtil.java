@@ -36,6 +36,52 @@ public class YukkuriUtil {
 	private static Rectangle4y rectTmp = new Rectangle4y();
 
 	/**
+	 * ゆっくりのレイヤー描画 1 枚分の受け口 (Phase 2 ロック分離、U2).
+	 *
+	 * <p>{@link #drawYukkuri(Yukkuri, LayerDrawSink)} が解決した描画操作は、
+	 * 座標計算 (高さ補正 tz による転送元範囲の切り出しを含む) が全て終わった
+	 * 「転送先矩形＋転送元矩形」の形でこの口へ渡される。通常の描画経路では
+	 * Graphics2D へそのまま描き、スナップショット・ビルダーは DTO の
+	 * エントリとして記録する。渡される座標は
+	 * {@code Graphics2D.drawImage(img, dx1, dy1, dx2, dy2, sx1, sy1, sx2, sy2, io)}
+	 * の引数と同一である。
+	 */
+	public interface LayerDrawSink {
+		/**
+		 * 画像 1 枚の描画を行う。
+		 *
+		 * @param img 描画する画像 (null にはならない)
+		 * @param dx1 転送先の左端
+		 * @param dy1 転送先の上端
+		 * @param dx2 転送先の右端
+		 * @param dy2 転送先の下端
+		 * @param sx1 転送元の左端
+		 * @param sy1 転送元の上端
+		 * @param sx2 転送元の右端
+		 * @param sy2 転送元の下端
+		 */
+		void drawImage(BufferedImage img, int dx1, int dy1, int dx2, int dy2,
+				int sx1, int sy1, int sx2, int sy2);
+	}
+
+	/** Graphics2D へそのまま描く {@link LayerDrawSink} 実装。 */
+	private static final class GraphicsLayerDrawSink implements LayerDrawSink {
+		private final Graphics2D g2;
+		private final ImageObserver io;
+
+		private GraphicsLayerDrawSink(Graphics2D g2, ImageObserver io) {
+			this.g2 = g2;
+			this.io = io;
+		}
+
+		@Override
+		public void drawImage(BufferedImage img, int dx1, int dy1, int dx2, int dy2,
+				int sx1, int sy1, int sx2, int sy2) {
+			g2.drawImage(img, dx1, dy1, dx2, dy2, sx1, sy1, sx2, sy2, io);
+		}
+	}
+
+	/**
 	 * ゆっくり一体の描画(通常種用)
 	 * Body内のSprite座標変換は呼び出し元で行っておく
 	 * 
@@ -44,6 +90,20 @@ public class YukkuriUtil {
 	 * @param b  ゆっくり
 	 */
 	public static void drawYukkuri(Graphics2D g2, ImageObserver io, Yukkuri b) {
+		drawYukkuri(b, new GraphicsLayerDrawSink(g2, io));
+	}
+
+	/**
+	 * ゆっくり一体の描画解決(通常種用)
+	 * レイヤー選択・矩形計算・ジャンプ/伸縮補正を行い、確定した描画操作を
+	 * シンクへ順に渡す。Sprite の screenRect への書き戻しは従来経路と
+	 * 同一のタイミング・値で行う (sim 側が前フレームの結果として読むため)。
+	 * Body内のSprite座標変換は呼び出し元で行っておく
+	 *
+	 * @param b    ゆっくり
+	 * @param sink 描画操作の受け口
+	 */
+	public static void drawYukkuri(Yukkuri b, LayerDrawSink sink) {
 		layer.clear();
 		layer2.clear();
 		layer3.clear();
@@ -68,12 +128,10 @@ public class YukkuriUtil {
 		if (layer.getOption()[0] == 0) {
 			// 全レイヤーを同一座標に描画
 			for (int i = 0; i < numBb; i++) {
-				drawYukkuri(g2, z, 0, layer.getImage()[i], expand.getScreenRect()[layer.getDir()[i]].getX(),
+				emitLayer(sink, z, 0, layer.getImage()[i], expand.getScreenRect()[layer.getDir()[i]].getX(),
 						expand.getScreenRect()[layer.getDir()[i]].getY(),
 						expand.getScreenRect()[layer.getDir()[i]].getWidth(),
-						expand.getScreenRect()[layer.getDir()[i]].getHeight(),
-						base.getScreenRect()[layer.getDir()[i]].getWidth(),
-						base.getScreenRect()[layer.getDir()[i]].getHeight(), io);
+						expand.getScreenRect()[layer.getDir()[i]].getHeight());
 			}
 			// <-- TEST
 		} else if (layer.getOption()[0] == 1) {
@@ -200,13 +258,11 @@ public class YukkuriUtil {
 				OkazariType otype = okazari.getOkazariType();
 				if (otype == OkazariType.DEFAULT) {
 					b.getOkazariImageIndex(layer3, 1);
-					drawYukkuri(g2, z, okazariOfsY, layer3.getImage()[0],
+					emitLayer(sink, z, okazariOfsY, layer3.getImage()[0],
 							base.getScreenRect()[layer3.getDir()[0]].getX(),
 							base.getScreenRect()[layer3.getDir()[0]].getY() + okazariOfsY,
 							base.getScreenRect()[layer3.getDir()[0]].getWidth(),
-							base.getScreenRect()[layer3.getDir()[0]].getHeight(),
-							base.getScreenRect()[layer3.getDir()[0]].getWidth(),
-							base.getScreenRect()[layer3.getDir()[0]].getHeight(), io);
+							base.getScreenRect()[layer3.getDir()[0]].getHeight());
 				}
 			}
 			// 奥側のおさげ
@@ -218,45 +274,37 @@ public class YukkuriUtil {
 					// braid.getScreenRect()[layer.getDir()[i]].width,
 					// braid.getScreenRect()[layer.getDir()[i]].height,
 					// io);
-					drawYukkuri(g2, z, faceOfsY, layer3.getImage()[i], braid.getScreenRect()[layer3.getDir()[i]].getX(),
+					emitLayer(sink, z, faceOfsY, layer3.getImage()[i], braid.getScreenRect()[layer3.getDir()[i]].getX(),
 							braid.getScreenRect()[layer3.getDir()[i]].getY() + faceOfsY,
 							braid.getScreenRect()[layer3.getDir()[i]].getWidth(),
-							braid.getScreenRect()[layer3.getDir()[i]].getHeight(),
-							braid.getScreenRect()[layer3.getDir()[i]].getWidth(),
-							braid.getScreenRect()[layer3.getDir()[i]].getHeight(), io);
+							braid.getScreenRect()[layer3.getDir()[i]].getHeight());
 				}
 			}
 
 			// 胴体描画
-			drawYukkuri(g2, z, 0, layer.getImage()[0], expand.getScreenRect()[layer.getDir()[0]].getX(),
+			emitLayer(sink, z, 0, layer.getImage()[0], expand.getScreenRect()[layer.getDir()[0]].getX(),
 					expand.getScreenRect()[layer.getDir()[0]].getY(),
 					expand.getScreenRect()[layer.getDir()[0]].getWidth(),
-					expand.getScreenRect()[layer.getDir()[0]].getHeight(),
-					base.getScreenRect()[layer.getDir()[0]].getWidth(),
-					base.getScreenRect()[layer.getDir()[0]].getHeight(), io);
+					expand.getScreenRect()[layer.getDir()[0]].getHeight());
 
 			// 切断&溶解マスク
 			int numAb = b.getDamageImageIndex(layer);
 			if (numAb != 0) {
 				for (int i = 0; i < numAb; i++) {
-					drawYukkuri(g2, z, (expand.getScreenRect()[layer.getDir()[i]].getHeight() / 4), layer.getImage()[i],
+					emitLayer(sink, z, (expand.getScreenRect()[layer.getDir()[i]].getHeight() / 4), layer.getImage()[i],
 							expand.getScreenRect()[layer.getDir()[i]].getX(),
 							expand.getScreenRect()[layer.getDir()[i]].getY()
 									+ (expand.getScreenRect()[layer.getDir()[i]].getHeight() / 4),
 							expand.getScreenRect()[layer.getDir()[i]].getWidth(),
-							expand.getScreenRect()[layer.getDir()[i]].getHeight(),
-							base.getScreenRect()[layer.getDir()[i]].getWidth(),
-							base.getScreenRect()[layer.getDir()[i]].getHeight(), io);
+							expand.getScreenRect()[layer.getDir()[i]].getHeight());
 				}
 			}
 
 			for (int i = 0; i < num2; i++) {
-				drawYukkuri(g2, z, faceOfsY, layer2.getImage()[i], base.getScreenRect()[layer2.getDir()[i]].getX(),
+				emitLayer(sink, z, faceOfsY, layer2.getImage()[i], base.getScreenRect()[layer2.getDir()[i]].getX(),
 						base.getScreenRect()[layer2.getDir()[i]].getY() + faceOfsY,
 						base.getScreenRect()[layer2.getDir()[i]].getWidth(),
-						base.getScreenRect()[layer2.getDir()[i]].getHeight() + faceOfsH,
-						base.getScreenRect()[layer2.getDir()[i]].getWidth(),
-						base.getScreenRect()[layer2.getDir()[i]].getHeight(), io);
+						base.getScreenRect()[layer2.getDir()[i]].getHeight() + faceOfsH);
 			}
 
 			// 口封じマスク描画は顔グラフィック表示のほうに含めたためオミット
@@ -271,22 +319,18 @@ public class YukkuriUtil {
 					b.getImage(ImageCode.HAIR2.ordinal(), direction, layer, 0);
 				}
 
-				drawYukkuri(g2, z, 0, layer.getImage()[0], expand.getScreenRect()[layer.getDir()[0]].getX(),
+				emitLayer(sink, z, 0, layer.getImage()[0], expand.getScreenRect()[layer.getDir()[0]].getX(),
 						expand.getScreenRect()[layer.getDir()[0]].getY(),
 						expand.getScreenRect()[layer.getDir()[0]].getWidth(),
-						expand.getScreenRect()[layer.getDir()[0]].getHeight(),
-						base.getScreenRect()[layer.getDir()[0]].getWidth(),
-						base.getScreenRect()[layer.getDir()[0]].getHeight(), io);
+						expand.getScreenRect()[layer.getDir()[0]].getHeight());
 			}
 			// 体表エフェクト表示
 			int numE = b.getEffectImage(layer);
 			for (int i = 0; i < numE; i++) {
-				drawYukkuri(g2, z, 0, layer.getImage()[i], expand.getScreenRect()[layer.getDir()[i]].getX(),
+				emitLayer(sink, z, 0, layer.getImage()[i], expand.getScreenRect()[layer.getDir()[i]].getX(),
 						expand.getScreenRect()[layer.getDir()[i]].getY(),
 						expand.getScreenRect()[layer.getDir()[i]].getWidth(),
-						expand.getScreenRect()[layer.getDir()[i]].getHeight(),
-						base.getScreenRect()[layer.getDir()[i]].getWidth(),
-						base.getScreenRect()[layer.getDir()[i]].getHeight(), io);
+						expand.getScreenRect()[layer.getDir()[i]].getHeight());
 			}
 			/* 皮むき描画はベース描画に含めたため、オミット */
 			/* 盲目マスク描画は、顔グラ表示のほうに入れたためオミット */
@@ -299,13 +343,11 @@ public class YukkuriUtil {
 				if (otype == OkazariType.DEFAULT) {
 					if (b.getOkazariPosition() != 2) {
 						// --> TEST
-						drawYukkuri(g2, z, okazariOfsY, layer3.getImage()[0],
+						emitLayer(sink, z, okazariOfsY, layer3.getImage()[0],
 								base.getScreenRect()[layer3.getDir()[0]].getX(),
 								base.getScreenRect()[layer3.getDir()[0]].getY() + okazariOfsY,
 								base.getScreenRect()[layer3.getDir()[0]].getWidth(),
-								base.getScreenRect()[layer3.getDir()[0]].getHeight(),
-								base.getScreenRect()[layer3.getDir()[0]].getWidth(),
-								base.getScreenRect()[layer3.getDir()[0]].getHeight(), io);
+								base.getScreenRect()[layer3.getDir()[0]].getHeight());
 						// <-- TEST
 					}
 				} else {
@@ -326,10 +368,10 @@ public class YukkuriUtil {
 						bx += base.getPivotX();
 					}
 					// --> TEST
-					drawYukkuri(g2, z, okazariOfsY, layer3.getImage()[0], bx - okX + ofsX,
+					emitLayer(sink, z, okazariOfsY, layer3.getImage()[0], bx - okX + ofsX,
 							by - okY + ofsY + okazariOfsY,
 							okW,
-							okH, okW, okH, io);
+							okH);
 					// <-- TEST
 				}
 			}
@@ -343,12 +385,10 @@ public class YukkuriUtil {
 					// braid.getScreenRect()[layer.getDir()[i]].width,
 					// braid.getScreenRect()[layer.getDir()[i]].height,
 					// io);
-					drawYukkuri(g2, z, faceOfsY, layer3.getImage()[i], braid.getScreenRect()[layer3.getDir()[i]].getX(),
+					emitLayer(sink, z, faceOfsY, layer3.getImage()[i], braid.getScreenRect()[layer3.getDir()[i]].getX(),
 							braid.getScreenRect()[layer3.getDir()[i]].getY() + faceOfsY,
 							braid.getScreenRect()[layer3.getDir()[i]].getWidth(),
-							braid.getScreenRect()[layer3.getDir()[i]].getHeight(),
-							braid.getScreenRect()[layer3.getDir()[i]].getWidth(),
-							braid.getScreenRect()[layer3.getDir()[i]].getHeight(), io);
+							braid.getScreenRect()[layer3.getDir()[i]].getHeight());
 				}
 			}
 
@@ -380,7 +420,7 @@ public class YukkuriUtil {
 				bx += base.getPivotX();
 			}
 			// g2.drawImage(at.getImage(b), bx - atX + ofsX, by - atY + ofsY, atW, atH, io);
-			drawYukkuri(g2, z, ofsY, at.getImage(b), bx - atX + ofsX, by - atY + ofsY, atW, atH, atW, atH, io);
+			emitLayer(sink, z, ofsY, at.getImage(b), bx - atX + ofsX, by - atY + ofsY, atW, atH);
 		}
 	}
 
@@ -401,6 +441,25 @@ public class YukkuriUtil {
 	 */
 	public static void drawYukkuri(Graphics2D g2, int z, int ofsY, BufferedImage img, int x, int y, int expandWidth,
 			int expandHeight, int baseWidth, int basedHeight, ImageObserver io) {
+		emitLayer(new GraphicsLayerDrawSink(g2, io), z, ofsY, img, x, y, expandWidth, expandHeight);
+	}
+
+	/**
+	 * レイヤー 1 枚分の座標計算を行い、確定した描画操作をシンクへ渡す。
+	 * 高さ補正 (tz) の計算と領域外の省略は従来経路と同一。
+	 * baseWidth / basedHeight は従来の引数にもあったが計算には使われていない。
+	 *
+	 * @param sink         描画操作の受け口
+	 * @param z            高さ
+	 * @param ofsY         オフセットY座標
+	 * @param img          バッファイメージ
+	 * @param x            X座標
+	 * @param y            Y座標
+	 * @param expandWidth  広がった幅
+	 * @param expandHeight 広がった奥行き
+	 */
+	private static void emitLayer(LayerDrawSink sink, int z, int ofsY, BufferedImage img, int x, int y,
+			int expandWidth, int expandHeight) {
 		if (img == null) {
 			return;
 		}
@@ -432,6 +491,6 @@ public class YukkuriUtil {
 		int sourceY2 = expandHeight != 0
 				? imageHeight + tz * imageHeight / expandHeight
 				: imageHeight;
-		g2.drawImage(img, dx1, dy1, dx2, dy2, sx1, sy1, sourceX2, sourceY2, io);
+		sink.drawImage(img, dx1, dy1, dx2, dy2, sx1, sy1, sourceX2, sourceY2);
 	}
 }
