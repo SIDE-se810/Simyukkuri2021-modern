@@ -246,6 +246,7 @@ public class MouseInputController extends MouseAdapter {
 		final List<int[]> normalSecondary = new LinkedList<int[]>();
 		final List<int[]> stalkPrimary = new LinkedList<int[]>();
 		final List<int[]> stalkSecondary = new LinkedList<int[]>();
+
 		HitCandidates() {
 		}
 	}
