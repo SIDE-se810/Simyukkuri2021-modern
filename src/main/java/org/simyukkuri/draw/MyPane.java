@@ -142,8 +142,12 @@ public class MyPane extends JPanel implements Runnable {
 	private static boolean isDisableScript = false;
 	private static boolean isEnableTarget = false;
 	private static boolean isDisableHelp = false;
-	/** カーソルで選択されているゆっくり */
-	private static Yukkuri selectBody = null;
+	/**
+	 * カーソルで選択されているゆっくり。書き手は EDT の入力ハンドラと
+	 * ゲームスレッドの双方にいる。スナップショット描画経路がロックなしで
+	 * 「選択の有無」だけを読むため、読みの可視性確保として volatile にする。
+	 */
+	private static volatile Yukkuri selectBody = null;
 
 	/**
 	 * 通常速度値（100）を返す。

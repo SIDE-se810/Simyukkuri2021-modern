@@ -1,6 +1,8 @@
 package org.simyukkuri.draw;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -11,6 +13,11 @@ import java.awt.TexturePaint;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +25,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.simyukkuri.SimYukkuri;
 import org.simyukkuri.engine.World;
 import org.simyukkuri.entity.core.Entity;
 import org.simyukkuri.entity.core.effect.Effect;
@@ -589,5 +597,77 @@ public class SnapshotRendererPixelTest {
 		lg2.setFont(MyPane.getDefaultFont());
 		lg2.dispose();
 		assertPixelEqual("message", expected, actual, 100);
+	}
+
+	/** render 実行用のデーモンスレッド executor (ブロック検証用)。 */
+	private static ExecutorService newRenderExecutor() {
+		return Executors.newSingleThreadExecutor(runnable -> {
+			Thread thread = new Thread(runnable, "snapshot-render-test");
+			thread.setDaemon(true);
+			return thread;
+		});
+	}
+
+	@Test
+	@Order(90)
+	@DisplayName("ロック競合: 未選択なら他スレッドがロックを保持していても render はブロックされない")
+	public void testRenderDoesNotBlockWithoutSelection() throws Exception {
+		MyPane.setSelectedYukkuri(null);
+		// ステータス更新を通過した後の描画は世代不一致で打ち切る
+		// (ロック競合の有無だけを切り分けるため)
+		SnapshotExchange.getInstance().incrementWorldGeneration();
+		ExecutorService executor = newRenderExecutor();
+		try {
+			MyPane pane = newPane();
+			BufferedImage canvas = newCanvas();
+			Graphics2D g2 = canvas.createGraphics();
+			Future<?> future;
+			synchronized (SimYukkuri.lock) {
+				future = executor.submit(() -> {
+					new SnapshotRenderer().render(pane, g2);
+					return null;
+				});
+				// ロックを保持したまま完了を待つ。旧実装 (無条件にロック取得)
+				// ではここでタイムアウトする
+				future.get(10, TimeUnit.SECONDS);
+			}
+			g2.dispose();
+		} finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	@Order(91)
+	@DisplayName("ロック競合: 選択中なら render はロック取得を待ち、除去済み選択は解除される")
+	public void testRenderWaitsForLockWithSelectionAndClearsRemoved() throws Exception {
+		Marisa body = createMarisa();
+		body.setRemoved(true);
+		MyPane.setSelectedYukkuri(body);
+		ExecutorService executor = newRenderExecutor();
+		try {
+			MyPane pane = newPane();
+			BufferedImage canvas = newCanvas();
+			Graphics2D g2 = canvas.createGraphics();
+			Future<?> future;
+			synchronized (SimYukkuri.lock) {
+				future = executor.submit(() -> {
+					new SnapshotRenderer().render(pane, g2);
+					return null;
+				});
+				// 選択がある限り render はステータス更新のロック待ちで
+				// ブロックされるはず (前段チェックで素通りしないことの確認)
+				assertThrows(TimeoutException.class,
+						() -> future.get(1500, TimeUnit.MILLISECONDS));
+			}
+			// ロック解放後は完了し、除去済みの選択が解除されているはず
+			future.get(10, TimeUnit.SECONDS);
+			g2.dispose();
+			assertNull(MyPane.getSelectedYukkuri(),
+					"除去済みの選択個体が選択解除されていない");
+		} finally {
+			MyPane.setSelectedYukkuri(null);
+			executor.shutdownNow();
+		}
 	}
 }

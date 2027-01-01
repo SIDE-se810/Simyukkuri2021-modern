@@ -89,8 +89,25 @@ final class SnapshotRenderer {
 	 * 選択中個体の検証とステータス表示を行う (決定点 2: 短時間のロック読み)。
 	 * 従来経路が描画冒頭で行っていた「除去済みなら選択解除、そうでなければ
 	 * showStatus」と同じ処理を、ロック保持をこの範囲だけに絞って行う。
+	 *
+	 * <p>未選択の間はロック自体を取りにいかない。選択の有無は
+	 * {@code MyPane.selectBody} (volatile) をロックなしで読み、選択がある
+	 * 場合だけロックに入って再読込する。A/B 計測 (2027-01-01) で、未選択でも
+	 * 無条件にロックを取る旧実装では、ロングステップと衝突したフレームの
+	 * 描画開始がステップ完了まで遅れることが判明したための対処。
+	 * DTO の選択ヘッダ (selectedId) で代替しなかったのは、除去された個体が
+	 * 次回構築から DTO に現れなくなるため、「未選択」と「選択個体が除去
+	 * された」を区別できず、後者の選択解除が走らなくなるからである。
+	 *
+	 * <p>前段チェックの直後に選択が入った場合は次フレームで処理される
+	 * (クリックハンドラ自体が即時に showStatus を呼ぶため体感差はない)。
+	 * 前段チェックの直後に選択が解除された場合は、ロック内の再読込で
+	 * null を見て何もしない。
 	 */
 	private void updateSelectedStatus() {
+		if (MyPane.getSelectedYukkuri() == null) {
+			return;
+		}
 		synchronized (SimYukkuri.lock) {
 			Yukkuri selected = MyPane.getSelectedYukkuri();
 			if (selected != null) {
