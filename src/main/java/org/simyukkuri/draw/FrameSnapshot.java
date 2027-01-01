@@ -33,6 +33,8 @@ public final class FrameSnapshot {
 	public static final int KIND_BILLBOARD = 2;
 	/** 描画エントリ種別: ポリゴン塗り (ポリゴンテーブル参照) */
 	public static final int KIND_POLYGON = 3;
+	/** 描画エントリ種別: 切り出し付き blit (切り出し矩形テーブル参照。ゆっくりのレイヤー描画用) */
+	public static final int KIND_CROP_BLIT = 4;
 
 	/** フィールド図形種別: ペイント (テクスチャまたは色) でポリゴンを塗る */
 	public static final int SHAPE_FILL_PAINT = 0;
@@ -61,6 +63,9 @@ public final class FrameSnapshot {
 	/** フィールド図形エントリの int ストライド (種別 + 4 点 xy + ペイント索引 + 色) */
 	static final int SHAPE_STRIDE = 11;
 
+	/** 切り出し矩形エントリの int ストライド (sx1 + sy1 + sx2 + sy2) */
+	static final int CROP_STRIDE = 4;
+
 	private long seq;
 	private int worldGeneration;
 	private int dayState;
@@ -85,6 +90,9 @@ public final class FrameSnapshot {
 	private int[] polygonData = new int[8 * 16];
 	private int[] polygonPaints = new int[16];
 	private int polygonCount;
+
+	private int[] cropData = new int[CROP_STRIDE * 64];
+	private int cropCount;
 
 	private int[] fieldShapeData = new int[SHAPE_STRIDE * 16];
 	private int fieldShapeCount;
@@ -117,6 +125,7 @@ public final class FrameSnapshot {
 		sortedEntries.clear();
 		frontEffects.clear();
 		polygonCount = 0;
+		cropCount = 0;
 		fieldShapeCount = 0;
 		barrierCount = 0;
 	}
@@ -196,6 +205,52 @@ public final class FrameSnapshot {
 		polygonPaints[index] = paintIndex;
 		polygonCount++;
 		return index;
+	}
+
+	/**
+	 * 切り出し矩形 (画像の転送元範囲) をテーブルへ登録し、索引を返す。
+	 * ゆっくりのレイヤー描画は、高さ補正 (tz) によって転送元範囲の下端が
+	 * 画像の高さを超える (または縮む) ため、転送先矩形だけでは再現できない。
+	 * {@link #KIND_CROP_BLIT} エントリの補助索引がこのテーブルを指す。
+	 *
+	 * @param sx1 転送元の左端
+	 * @param sy1 転送元の上端
+	 * @param sx2 転送元の右端
+	 * @param sy2 転送元の下端
+	 * @return 切り出し矩形テーブルへの索引
+	 */
+	public int addCropRect(int sx1, int sy1, int sx2, int sy2) {
+		if ((cropCount + 1) * CROP_STRIDE > cropData.length) {
+			cropData = Arrays.copyOf(cropData, cropData.length * 2);
+		}
+		int index = cropCount;
+		int base = index * CROP_STRIDE;
+		cropData[base] = sx1;
+		cropData[base + 1] = sy1;
+		cropData[base + 2] = sx2;
+		cropData[base + 3] = sy2;
+		cropCount++;
+		return index;
+	}
+
+	/**
+	 * 切り出し矩形の件数を返す。
+	 *
+	 * @return 件数
+	 */
+	public int getCropCount() {
+		return cropCount;
+	}
+
+	/**
+	 * 切り出し矩形の 1 要素を返す。
+	 *
+	 * @param cropIndex 切り出し矩形索引
+	 * @param offset エントリ内の位置 (0=sx1、1=sy1、2=sx2、3=sy2)
+	 * @return 要素の値
+	 */
+	public int getCropValue(int cropIndex, int offset) {
+		return cropData[cropIndex * CROP_STRIDE + offset];
 	}
 
 	/**
@@ -343,12 +398,52 @@ public final class FrameSnapshot {
 	}
 
 	/**
-	 * 選択中個体の ID を返す (ゆっくりは U2 で設定。U1 では常に -1)。
+	 * 選択中個体の ID を返す。
 	 *
 	 * @return 選択中個体の uniqueId。無しは -1
 	 */
 	public int getSelectedId() {
 		return selectedId;
+	}
+
+	/**
+	 * 選択中個体の情報をセットする (選択マーカー描画用)。
+	 * 矩形は解決済みのスクリーン矩形 (従来経路が個体の screenRect から
+	 * 読んでいた値そのもの) を値コピーする。
+	 *
+	 * @param id 選択中個体の uniqueId
+	 * @param x スクリーン矩形の X
+	 * @param y スクリーン矩形の Y
+	 * @param w スクリーン矩形の幅
+	 * @param h スクリーン矩形の高さ
+	 * @param ageMod マーカーアニメ用の age % 4
+	 */
+	public void setSelected(int id, int x, int y, int w, int h, int ageMod) {
+		selectedId = id;
+		selectedRect[0] = x;
+		selectedRect[1] = y;
+		selectedRect[2] = w;
+		selectedRect[3] = h;
+		selectedAgeMod = ageMod;
+	}
+
+	/**
+	 * 選択中個体のスクリーン矩形の 1 要素を返す。
+	 *
+	 * @param offset 矩形内の位置 (0=X、1=Y、2=幅、3=高さ)
+	 * @return 要素の値
+	 */
+	public int getSelectedRectValue(int offset) {
+		return selectedRect[offset];
+	}
+
+	/**
+	 * 選択マーカーアニメ用の age % 4 を返す。
+	 *
+	 * @return age % 4
+	 */
+	public int getSelectedAgeMod() {
+		return selectedAgeMod;
 	}
 
 	/**

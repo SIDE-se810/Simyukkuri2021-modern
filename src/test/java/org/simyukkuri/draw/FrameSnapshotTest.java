@@ -114,4 +114,44 @@ public class FrameSnapshotTest {
 		assertEquals(-1, snapshot.getSelectedId());
 		assertNull(snapshot.getBackgroundImage());
 	}
+
+	@Test
+	@DisplayName("addCropRect: 切り出し矩形が往復し、容量拡張後も値が保たれ、reset で空になる")
+	public void testCropRectRoundTrip() {
+		FrameSnapshot snapshot = new FrameSnapshot();
+		snapshot.reset(1L, 0);
+		int first = snapshot.addCropRect(0, 1, 46, 34);
+		assertEquals(0, first);
+		assertEquals(0, snapshot.getCropValue(first, 0));
+		assertEquals(1, snapshot.getCropValue(first, 1));
+		assertEquals(46, snapshot.getCropValue(first, 2));
+		assertEquals(34, snapshot.getCropValue(first, 3));
+		for (int i = 0; i < 200; i++) {
+			snapshot.addCropRect(i, i + 1, i + 2, i + 3);
+		}
+		assertEquals(201, snapshot.getCropCount());
+		assertEquals(199, snapshot.getCropValue(200, 0));
+		assertEquals(202, snapshot.getCropValue(200, 3));
+
+		snapshot.reset(2L, 0);
+		assertEquals(0, snapshot.getCropCount());
+	}
+
+	@Test
+	@DisplayName("setSelected: 選択中個体の ID・矩形・ageMod が往復し、reset で消える")
+	public void testSelectedRoundTrip() {
+		FrameSnapshot snapshot = new FrameSnapshot();
+		snapshot.reset(1L, 0);
+		assertEquals(-1, snapshot.getSelectedId());
+		snapshot.setSelected(4242, 10, 20, 30, 40, 3);
+		assertEquals(4242, snapshot.getSelectedId());
+		assertEquals(10, snapshot.getSelectedRectValue(0));
+		assertEquals(20, snapshot.getSelectedRectValue(1));
+		assertEquals(30, snapshot.getSelectedRectValue(2));
+		assertEquals(40, snapshot.getSelectedRectValue(3));
+		assertEquals(3, snapshot.getSelectedAgeMod());
+
+		snapshot.reset(2L, 0);
+		assertEquals(-1, snapshot.getSelectedId());
+	}
 }
