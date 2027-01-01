@@ -194,7 +194,8 @@ public final class PerformanceConfig {
 	 * renderpath の値 (Phase 2 ロック分離の描画経路)。
 	 *
 	 * <p>{@code snapshot} の場合のみスナップショット経路 (ゲームスレッドが
-	 * 解決済み描画リスト DTO を構築し、公開する)。それ以外 (未設定・
+	 * 解決済み描画リスト DTO を構築・公開し、EDT がロックなしで blit する)。
+	 * それ以外 (未設定・
 	 * {@code legacy}・解釈不能な値) はすべて従来経路 {@code legacy} に丸める。
 	 * デフォルトは {@code legacy} で、U1 の間は snapshot を指定しても
 	 * 実際の描画は従来経路のまま (DTO の消費は U3)。

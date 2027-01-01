@@ -17,7 +17,7 @@ import java.util.Map;
  * ソートまで終えた結果を値だけの形で詰める。含まれるのはプリミティブ (int) と
  * 不変参照 ({@link BufferedImage}、テクスチャ {@link Paint}、変換のコピー) のみで、
  * 可変オブジェクト (Entity / Yukkuri / Sprite / WorldState) への参照は一切含めない。
- * EDT 側はこの DTO をロックなしで読み、画像の blit だけを行う (消費側は U3 で実装)。
+ * EDT 側はこの DTO をロックなしで読み、画像の blit だけを行う (消費側は {@link SnapshotRenderer}、U3 で実装)。
  *
  * <p>バッファは {@link SnapshotExchange} が 2 面を使い回す。再利用のため
  * {@link #reset(long, int)} で件数とテーブルを初期化し、配列容量は保持する。

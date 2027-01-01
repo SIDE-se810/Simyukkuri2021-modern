@@ -47,12 +47,14 @@ Phase 0 で導入した起動設定ファイルの仕様。実装は
   切替）とは意味が衝突するため別キーにした
 - `legacy`: 従来経路。EDT が `SimYukkuri.lock` 内で全描画を行う
 - `snapshot`: ゲームスレッドが tick 直後に解決済み描画リスト DTO
-  （`org.simyukkuri.draw.FrameSnapshot`）を構築し、ダブルバッファで公開する
+  （`org.simyukkuri.draw.FrameSnapshot`）を構築し、ダブルバッファで公開する。
+  EDT は `SimYukkuri.lock` を取らず、最新 DTO の blit のみを行う
+  （選択中個体のステータス表示だけは短時間のロック読みで残る）
 - `snapshot` の場合のみ有効。それ以外（未設定・`legacy`・解釈不能な値）は
   `legacy` に丸める。デフォルトは `legacy`
-- 段階移行: U1 では `snapshot` を指定しても構築と公開のみを行い、実際の
-  描画は従来経路のまま。DTO の消費（EDT のロックなし描画）は U3 で切り替わり、
-  既定の反転は U6 で判断する
+- 段階移行: U1・U2 では `snapshot` を指定しても構築と公開のみを行い、実際の
+  描画は従来経路だった。U3 から DTO の消費（EDT のロックなし描画）も
+  スナップショット経路で行う。既定の反転は U6 で判断する
 
 ### heap
 

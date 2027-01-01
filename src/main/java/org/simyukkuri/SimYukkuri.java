@@ -303,8 +303,8 @@ public class SimYukkuri extends JFrame {
 			System.out.println("[SimYukkuri] metrics=on");
 		}
 
-		// Phase 2 のスナップショット構築は ini の renderpath = snapshot のときだけ有効化する
-		// (U1 の間は構築と公開のみで、実際の描画は従来経路のまま)
+		// Phase 2 のスナップショット経路は ini の renderpath = snapshot のときだけ有効化する
+		// (U3 からは構築・公開に加えて描画もスナップショット経路。デフォルト legacy のまま)
 		if (config.isSnapshotRenderPath()) {
 			SnapshotBuilder.setEnabled(true);
 			System.out.println("[SimYukkuri] renderpath=snapshot");

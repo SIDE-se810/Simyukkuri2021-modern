@@ -35,8 +35,9 @@ import org.simyukkuri.visual.TerrainBillboard;
  * 保持したまま実行し、その tick の描画に必要な情報を「解決済み」
  * (レイヤー選択・矩形計算・ソート完了) の値リストとして {@link FrameSnapshot}
  * に詰め、{@link SnapshotExchange} 経由で公開する。EDT 側の消費 (blit のみ) は
- * U3 で実装するため、U1 の間は {@code renderpath = snapshot} 指定時に
- * 構築と公開だけを行い、実際の描画は従来経路 (Renderer) が担う。
+ * U3 で実装した ({@link SnapshotRenderer})。{@code renderpath = snapshot}
+ * 指定時は構築・公開に加えて描画もスナップショット経路で行う
+ * (デフォルトは legacy のまま。反転は U6)。
  *
  * <p>対象は全レイヤー: 地形・ビルボード、フィールド図形、
  * プラットフォーム、物 / うんうん / 吐餡 / エフェクト (前面含む) と
