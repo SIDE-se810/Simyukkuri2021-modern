@@ -26,6 +26,7 @@ Phase 0 で導入した起動設定ファイルの仕様。実装は
 | `threads` | `auto` または整数 | `auto` | 下記参照 |
 | `renderer` | `java2d` / `gpu` | `java2d` | それ以外は `java2d` |
 | `heap` | MB 単位の数値、または `m` / `g` サフィックス付き文字列 | 未指定（JVM デフォルト） | 下記参照 |
+| `metrics` | `on` / `off` | `off` | `on` 以外は `off` |
 
 ### threads
 
@@ -47,6 +48,16 @@ Phase 0 で導入した起動設定ファイルの仕様。実装は
   -Dsimyukkuri.bootstrapped=true` を付けて本体を子 JVM として再起動する
 - 起動時には本体側で実効ヒープ（`Runtime.maxMemory()`）がログ出力されるため、
   指定が効いたかは `[SimYukkuri] maxHeap=...` の行で検証できる
+
+### metrics
+
+- Phase 1 の計測ロギング (`org.simyukkuri.system.PerformanceMetrics`) の有効化キー
+- `on` の場合のみ有効。それ以外（未設定・`off`・解釈不能な値）は無効に丸める。
+  デフォルトは無効で、通常プレイには影響しない
+- 有効時は、ゲームスレッドと EDT が取り合う `SimYukkuri.lock` の待ち時間・
+  保持時間、stepRun 時間、EDT のディスパッチ遅延を集計し、10 秒ごとに
+  `[Metrics]` プレフィックス付きの行（系列ごとに件数・平均・最大）を
+  標準出力へ出す。Phase 2（ロック分離）の設計判断に使う実測値取り専用
 
 ## 旧スクリプトとの対応
 

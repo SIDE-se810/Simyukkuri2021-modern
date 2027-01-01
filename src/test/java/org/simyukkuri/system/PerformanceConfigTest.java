@@ -1,6 +1,8 @@
 package org.simyukkuri.system;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -115,6 +117,16 @@ public class PerformanceConfigTest {
 		assertEquals("gpu", loadFromText("[performance]\nrenderer = GPU\n").getRenderer());
 		assertEquals("java2d", loadFromText("[performance]\nrenderer = opengl\n").getRenderer());
 		assertEquals("java2d", loadFromText("[performance]\n").getRenderer());
+	}
+
+	@Test
+	@DisplayName("metrics: on のみ有効、それ以外 (未設定・off・不正値) は無効")
+	public void testMetrics() throws Exception {
+		assertTrue(loadFromText("[performance]\nmetrics = on\n").isMetricsEnabled());
+		assertTrue(loadFromText("[performance]\nmetrics = ON\n").isMetricsEnabled());
+		assertFalse(loadFromText("[performance]\nmetrics = off\n").isMetricsEnabled());
+		assertFalse(loadFromText("[performance]\nmetrics = yes\n").isMetricsEnabled());
+		assertFalse(loadFromText("[performance]\n").isMetricsEnabled());
 	}
 
 	@Test
