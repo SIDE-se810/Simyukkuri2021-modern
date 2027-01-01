@@ -17,6 +17,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * 構築自体を見送り (前フレームの DTO が公開されたまま残る = 1 フレームの
  * 描画落ち)、見送り回数は {@link #getPublishSkipCount()} で観測できる。
  * この状況は「描画が sim の 2 tick 分以上遅れている」場合にのみ発生する。
+ * 取得側は使用中フラグを立てた後に公開参照を再確認し、その間に publish が
+ * 割り込んでいたらフラグを外して取り直すため、書き手が取得済みバッファへの
+ * 書き込みを始めることもない ({@link #acquireLatest()} 参照)。
  *
  * <p>世界世代 (worldGeneration) はロード / マップ切替で増加し、DTO には
  * 構築時点の世代が刻まれる。世代の更新を実際のロード経路へ配線するのは U5。
@@ -29,6 +32,8 @@ public final class SnapshotExchange {
 	private final AtomicBoolean[] bufferInUse = { new AtomicBoolean(false), new AtomicBoolean(false) };
 	private final AtomicReference<FrameSnapshot> published = new AtomicReference<FrameSnapshot>();
 	private final AtomicLong publishSkipCount = new AtomicLong(0L);
+	/** テスト用フック: 取得直後・使用中フラグ設定前に呼ばれる (通常は null)。 */
+	private volatile Runnable afterPublishedReadHook;
 	private volatile int worldGeneration;
 	private int writeIndex;
 	private long nextSeq;
@@ -83,15 +88,47 @@ public final class SnapshotExchange {
 	 * 取得したバッファは使用中として記録され、書き手の対象から外れる。
 	 * 描画が終わったら必ず {@link #release(FrameSnapshot)} を呼ぶこと。
 	 *
+	 * <p>使用中フラグを立てた直後に、公開参照がまだ同じバッファを指して
+	 * いるかを再確認する。参照の取得とフラグ設定の間に書き手の publish が
+	 * 割り込むと、書き込み対象が取得したバッファへ移ってしまうため、その
+	 * 場合はフラグを外して最新のバッファを取り直す。再確認が通れば、書き手
+	 * がこのバッファを書き込み対象にする時点でフラグが見えていることが
+	 * 保証される (書き手は publish の後にフラグを確認する)。
+	 *
 	 * @return 公開済みバッファ。まだ何も公開されていなければ null
 	 */
 	public FrameSnapshot acquireLatest() {
-		FrameSnapshot snapshot = published.get();
-		if (snapshot == null) {
-			return null;
+		while (true) {
+			FrameSnapshot snapshot = published.get();
+			if (snapshot == null) {
+				return null;
+			}
+			runAfterPublishedReadHook();
+			bufferInUse[indexOf(snapshot)].set(true);
+			if (published.get() == snapshot) {
+				return snapshot;
+			}
+			bufferInUse[indexOf(snapshot)].set(false);
 		}
-		bufferInUse[indexOf(snapshot)].set(true);
-		return snapshot;
+	}
+
+	/**
+	 * テスト用フックを設定する (単体テスト専用)。
+	 * {@link #acquireLatest()} が公開参照を読んだ直後、使用中フラグを
+	 * 立てる前に呼ばれる。取得とフラグ設定の間に publish が割り込む
+	 * 競合を、テストで決定的に再現するために存在する。
+	 *
+	 * @param hook フック。null で解除
+	 */
+	void setAfterPublishedReadHook(Runnable hook) {
+		afterPublishedReadHook = hook;
+	}
+
+	private void runAfterPublishedReadHook() {
+		Runnable hook = afterPublishedReadHook;
+		if (hook != null) {
+			hook.run();
+		}
 	}
 
 	/**

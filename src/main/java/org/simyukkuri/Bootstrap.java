@@ -1,6 +1,9 @@
 package org.simyukkuri;
 
+import com.sun.management.HotSpotDiagnosticMXBean;
+import com.sun.management.VMOption;
 import java.io.File;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -108,10 +111,47 @@ public final class Bootstrap {
 	}
 
 	private static void runTarget(boolean editor, String[] appArgs) {
+		// 同一プロセス経路では起動時フラグが付かないため、実行時に有効化する
+		// (子 JVM 経路ではコマンドライン側で既に有効。設定は冪等)
+		enableHeapDumpOnOutOfMemoryError();
 		if (editor) {
 			SaveEditor.main(appArgs);
 		} else {
 			SimYukkuri.main(appArgs);
+		}
+	}
+
+	/**
+	 * OOM 時のヒープダンプ ({@code HeapDumpOnOutOfMemoryError}) を、この JVM で
+	 * 有効化する。子 JVM 再起動経路ではコマンドラインの
+	 * {@code -XX:+HeapDumpOnOutOfMemoryError} が効くが、heap 未指定の同一
+	 * プロセス経路では起動時フラグが付かず、OOM の証拠が残らない。この
+	 * フラグは HotSpot の manageable フラグなので、MXBean 経由で実行時に
+	 * 設定できる。有効化できなくても起動は止めず、警告をログに残すだけとする。
+	 *
+	 * @return 読み戻して有効 (true) が確認できれば true
+	 */
+	static boolean enableHeapDumpOnOutOfMemoryError() {
+		try {
+			HotSpotDiagnosticMXBean bean =
+					ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class);
+			if (bean == null) {
+				System.err.println("[Bootstrap] warning: HotSpotDiagnosticMXBean is"
+						+ " unavailable; heap dump on OOM stays disabled");
+				return false;
+			}
+			bean.setVMOption("HeapDumpOnOutOfMemoryError", "true");
+			VMOption option = bean.getVMOption("HeapDumpOnOutOfMemoryError");
+			if (option == null || !"true".equalsIgnoreCase(option.getValue())) {
+				System.err.println("[Bootstrap] warning: HeapDumpOnOutOfMemoryError"
+						+ " could not be enabled");
+				return false;
+			}
+			return true;
+		} catch (Exception e) {
+			System.err.println("[Bootstrap] warning: failed to enable heap dump"
+					+ " on OOM: " + e);
+			return false;
 		}
 	}
 
