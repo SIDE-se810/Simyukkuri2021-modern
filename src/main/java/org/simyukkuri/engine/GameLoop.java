@@ -3,6 +3,7 @@ package org.simyukkuri.engine;
 import org.simyukkuri.SimYukkuri;
 import org.simyukkuri.draw.MyPane;
 import org.simyukkuri.system.LoggerYukkuri;
+import org.simyukkuri.system.PerformanceMetrics;
 import org.simyukkuri.ui.MainCommandUi;
 import org.simyukkuri.util.GameEnvironment;
 import org.simyukkuri.util.GameWorld;
@@ -34,16 +35,33 @@ public final class GameLoop {
 		while (pane.isRunning()) {
 			int speed;
 
+			long waitStart = PerformanceMetrics.startSample();
 			synchronized (SimYukkuri.lock) {
-				if (GameWorld.get().getNextWorldStateIndex() != -1) {
-					continue;
+				long holdStart = PerformanceMetrics.gameLockAcquired(waitStart);
+				try {
+					if (GameWorld.get().getNextWorldStateIndex() != -1) {
+						continue;
+					}
+					speed = MyPane.gameSpeed[MainCommandUi.getSelectedGameSpeed()];
+				} finally {
+					PerformanceMetrics.gameLockReleased(holdStart);
 				}
-				speed = MyPane.gameSpeed[MainCommandUi.getSelectedGameSpeed()];
 			}
 
 			if (speed != MyPane.PAUSE) {
+				long stepWaitStart = PerformanceMetrics.startSample();
 				synchronized (SimYukkuri.lock) {
-					pane.getTerrarium().stepRun();
+					long stepHoldStart = PerformanceMetrics.gameLockAcquired(stepWaitStart);
+					try {
+						long stepStart = PerformanceMetrics.startSample();
+						try {
+							pane.getTerrarium().stepRun();
+						} finally {
+							PerformanceMetrics.recordStepRun(stepStart);
+						}
+					} finally {
+						PerformanceMetrics.gameLockReleased(stepHoldStart);
+					}
 				}
 
 				if (pane.getLogOutput() != 0) {

@@ -189,6 +189,20 @@ public final class PerformanceConfig {
 	}
 
 	/**
+	 * metrics の値。Phase 1 の計測ロギング
+	 * ({@link PerformanceMetrics}) を有効にするかどうか。
+	 *
+	 * <p>{@code on} の場合のみ有効。それ以外 (未設定・{@code off}・解釈不能な値)
+	 * はすべて無効に丸める。デフォルトは無効で、通常プレイには影響しない。
+	 *
+	 * @return 計測が有効なら true
+	 */
+	public boolean isMetricsEnabled() {
+		String v = performanceValues.get("metrics");
+		return v != null && v.trim().equalsIgnoreCase("on");
+	}
+
+	/**
 	 * heap の値を MB 単位で返す。
 	 *
 	 * <p>書式: 数値のみ (MB)、または m / g サフィックス付き ("4096m", "4g")。

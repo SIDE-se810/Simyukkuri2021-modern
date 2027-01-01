@@ -45,6 +45,7 @@ public final class Bootstrap {
 	 * @throws Exception 本体を同一プロセスで起動した場合の例外
 	 */
 	public static void main(String[] args) throws Exception {
+		installUncaughtExceptionLogger();
 		boolean editor = args.length > 0 && EDITOR_OPTION.equals(args[0]);
 		String[] appArgs = editor ? tail(args) : args;
 
@@ -89,6 +90,21 @@ public final class Bootstrap {
 			exitCode = 130;
 		}
 		System.exit(exitCode);
+	}
+
+	/**
+	 * 想定外のスレッド死がスタックトレース付きでログに残るよう、
+	 * デフォルトの未捕捉例外ハンドラを設置する (Phase 1.5 から前倒し)。
+	 * 本体を直接起動した場合に備え、{@code SimYukkuri.main} からも呼ばれる。
+	 */
+	static void installUncaughtExceptionLogger() {
+		Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+			@Override
+			public void uncaughtException(Thread thread, Throwable error) {
+				System.err.println("[UncaughtException] thread=" + thread.getName());
+				error.printStackTrace();
+			}
+		});
 	}
 
 	private static void runTarget(boolean editor, String[] appArgs) {
