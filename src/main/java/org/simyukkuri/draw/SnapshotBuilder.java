@@ -11,6 +11,7 @@ import org.simyukkuri.entity.core.Entity;
 import org.simyukkuri.entity.core.effect.Effect;
 import org.simyukkuri.entity.core.living.yukkuri.Yukkuri;
 import org.simyukkuri.entity.core.world.WorldEntity;
+import org.simyukkuri.entity.core.world.bodylinked.Stalk;
 import org.simyukkuri.entity.core.world.item.BeltconveyorObj;
 import org.simyukkuri.entity.core.world.mobile.Shit;
 import org.simyukkuri.entity.core.world.mobile.Vomit;
@@ -122,7 +123,87 @@ public final class SnapshotBuilder {
 		buildFieldShapes(snapshot, map);
 		buildPlatforms(snapshot, world);
 		buildSortedEntries(snapshot, world);
+		buildHitEntries(snapshot, world);
 		buildFrontEffects(snapshot, world);
+	}
+
+	private void buildHitEntries(FrameSnapshot snapshot, World world) {
+		queue.clear();
+		queue.addAll(world.getWorldEntities());
+		queue.addAll(world.getFixedObjects());
+		queue.addAll(world.getObjects());
+		queue.addAll(world.getPlatforms());
+		Collections.sort(queue, RenderOrderComparator.getInstance());
+		for (int i = queue.size() - 1; i >= 0; i--) {
+			Entity source = (Entity) queue.get(i);
+			addHitEntry(snapshot.getHitEntries(), source, world, false);
+		}
+		for (WorldEntity platform : world.getPlatforms()) {
+			addHitEntry(snapshot.getPlatformHitEntries(), platform, world, true);
+		}
+	}
+
+	private void addHitEntry(FrameSnapshot.HitEntryList list, Entity source, World world,
+			boolean forceBoundary) {
+		Entity normal = resolveHitTarget(source, world, false);
+		Entity stalk = resolveHitTarget(source, world, true);
+		Rectangle4y normalRect = normal.getScreenRect();
+		Rectangle4y stalkRect = stalk.getScreenRect();
+		int[] entry = new int[FrameSnapshot.HIT_STRIDE];
+		entry[FrameSnapshot.HIT_SOURCE] = source.getObjId();
+		entry[FrameSnapshot.HIT_RELATION] = hitRelation(source, normal, stalk);
+		entry[FrameSnapshot.HIT_CAN_GRAB] = source.isCanGrab() ? 1 : 0;
+		entry[FrameSnapshot.HIT_KIND] = forceBoundary && source instanceof BeltconveyorObj
+				? FrameSnapshot.HIT_KIND_POLYGON : 0;
+		writeHitMode(entry, FrameSnapshot.HIT_NORMAL, normal, normalRect, forceBoundary);
+		writeHitMode(entry, FrameSnapshot.HIT_STALK, stalk, stalkRect, forceBoundary);
+		if (source instanceof BeltconveyorObj) {
+			BeltconveyorObj belt = (BeltconveyorObj) source;
+			belt.getImageLayer(layerTmp);
+			belt.resolveDrawPaint(layerTmp, polygonX, polygonY);
+			for (int point = 0; point < 4; point++) {
+				entry[FrameSnapshot.HIT_POLYGON + point * 2] = polygonX[point];
+				entry[FrameSnapshot.HIT_POLYGON + point * 2 + 1] = polygonY[point];
+			}
+		}
+		list.add(entry);
+	}
+
+	private Entity resolveHitTarget(Entity source, World world, boolean stalkMode) {
+		if (stalkMode && source instanceof Yukkuri) {
+			Yukkuri body = (Yukkuri) source;
+			if (body.getStalks() != null && !body.getStalks().isEmpty()) {
+				return body.getStalks().get(0);
+			}
+		} else if (!stalkMode && source instanceof Stalk) {
+			Yukkuri body = world.getCurrentWorldState().getYukkuriRegistry()
+					.get(((Stalk) source).getPlantYukkuri());
+			if (body != null) return body;
+		}
+		return source;
+	}
+
+	private int hitRelation(Entity source, Entity normal, Entity stalk) {
+		if (source instanceof Stalk && normal != source) return normal.getObjId();
+		if (source instanceof Yukkuri && stalk != source) return stalk.getObjId();
+		return -1;
+	}
+
+	private void writeHitMode(int[] entry, int base, Entity target, Rectangle4y rect,
+			boolean forceBoundary) {
+		Rectangle4y shape = new Rectangle4y();
+		if (!forceBoundary && target instanceof Yukkuri) {
+			((Yukkuri) target).getExpandShape(shape);
+		} else {
+			target.getBoundaryShape(shape);
+		}
+		entry[base + FrameSnapshot.HIT_TARGET] = target.getObjId();
+		entry[base + FrameSnapshot.HIT_X] = rect.getX();
+		entry[base + FrameSnapshot.HIT_Y] = rect.getY();
+		entry[base + FrameSnapshot.HIT_W] = rect.getWidth();
+		entry[base + FrameSnapshot.HIT_H] = rect.getHeight();
+		entry[base + FrameSnapshot.HIT_ORIGIN_X] = rect.getX() + Translate.transSize(shape.getX());
+		entry[base + FrameSnapshot.HIT_ORIGIN_Y] = rect.getY() + Translate.transSize(shape.getY());
 	}
 
 	private void buildBillboardList(FrameSnapshot.DrawEntryList list, FrameSnapshot snapshot,
